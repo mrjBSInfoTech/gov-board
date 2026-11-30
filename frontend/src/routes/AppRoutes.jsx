@@ -22,6 +22,7 @@ import AdminEventHandler from "../pages/admin/EventHandler";
 import AdminRoomGovernanceAnnouncement from "../pages/admin/RoomGovernanceAnnouncement";
 import AdminAudit from "../pages/admin/Audit";
 import AdminSettings from "../pages/admin/Settings";
+import AdminSystemSettings from "../pages/admin/SystemSettings";
 import AdminLogin from "../pages/admin/Login";
 
 // Student Pages
@@ -132,6 +133,7 @@ export default function AppRoutes() {
                   element={<Navigate to="/admin/rooms/main" replace />}
                 />
                 <Route path="settings" element={<AdminSettings />} />
+                <Route path="system-settings" element={<AdminSystemSettings />} />
                 <Route path="audit" element={<AdminAudit />} />
               </Route>
             </Route>

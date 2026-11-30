@@ -145,6 +145,82 @@ router.get("/admins", authenticateAdmin, (req, res) => {
   });
 });
 
+router.get("/admins/me", authenticateAdmin, async (req, res) => {
+  try {
+    const [rows] = await db.promise().query(
+      `SELECT admin_id, username, first_name, last_name, position, college,
+              can_edit_students, date_created
+         FROM admin
+        WHERE admin_id = ?
+        LIMIT 1`,
+      [req.user.admin_id],
+    );
+    if (!rows.length) {
+      return res.status(404).json({ message: "Admin account not found." });
+    }
+    res.json(rows[0]);
+  } catch (error) {
+    console.error("Admin profile query error:", error);
+    res.status(500).json({ message: "Unable to load your account settings." });
+  }
+});
+
+router.patch("/admins/me", authenticateAdmin, async (req, res) => {
+  const username = String(req.body.username ?? "").trim();
+  const firstName = String(req.body.first_name ?? "").trim();
+  const lastName = String(req.body.last_name ?? "").trim();
+  const currentPassword = String(req.body.current_password ?? "");
+  const newPassword = String(req.body.password ?? "");
+
+  if (!username || !firstName || !lastName) {
+    return res.status(400).json({ message: "Username and name fields are required." });
+  }
+  if (newPassword && newPassword.length < 8) {
+    return res.status(400).json({ message: "New password must be at least 8 characters." });
+  }
+  if (!currentPassword) {
+    return res.status(400).json({ message: "Enter your current password to save changes." });
+  }
+
+  try {
+    const [rows] = await db.promise().query(
+      "SELECT password FROM admin WHERE admin_id = ? LIMIT 1",
+      [req.user.admin_id],
+    );
+    if (!rows.length || !(await bcrypt.compare(currentPassword, rows[0].password))) {
+      return res.status(401).json({ message: "The current password is incorrect." });
+    }
+
+    let sql = `UPDATE admin
+      SET username = ?, first_name = ?, last_name = ?`;
+    const values = [username, firstName, lastName];
+    if (newPassword) {
+      sql += ", password = ?";
+      values.push(await bcrypt.hash(newPassword, 10));
+    }
+    sql += " WHERE admin_id = ?";
+    values.push(req.user.admin_id);
+
+    const [result] = await db.promise().query(sql, values);
+    if (!result.affectedRows) {
+      return res.status(404).json({ message: "Admin account not found." });
+    }
+
+    res.json({
+      message: "Personal settings updated.",
+      username,
+      first_name: firstName,
+      last_name: lastName,
+    });
+  } catch (error) {
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({ message: "Username is already in use." });
+    }
+    console.error("Admin profile update error:", error);
+    res.status(500).json({ message: "Unable to update your account settings." });
+  }
+});
+
 router.post("/admins", authenticateAdmin, async (req, res) => {
   if (!canManageAdminAccounts(req.user)) {
     return res.status(403).json({ message: "Only the Super Admin can create admins." });

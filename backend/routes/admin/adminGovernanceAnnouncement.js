@@ -6,7 +6,7 @@ import db from "../../database/db.js";
 import { authenticateAdmin } from "../../middleware/adminAuthMiddleware.js";
 import { getAdminEventScope } from "../../utils/shared/calendarEventScope.js";
 import { getAnnouncementImages } from "../../utils/shared/announcementImages.js";
-import { getGovernanceAnnouncementDeleteScope } from "../../utils/admin/governanceAnnouncementScope.js";
+import { getGovernanceAnnouncementScope } from "../../utils/admin/governanceAnnouncementScope.js";
 import { notifyAnnouncementRecipients } from "../../utils/shared/announcementEmailService.js";
 import {
   normalizeAnnouncementTitle,
@@ -187,7 +187,7 @@ router.put("/:id", authenticateAdmin, uploadAnnouncementImages, async (req, res)
     return res.status(400).json({ message: "Announcement text or link is too long." });
   }
 
-  const scope = getGovernanceAnnouncementDeleteScope(req.user);
+  const scope = getGovernanceAnnouncementScope(req.user);
   try {
     const connection = db.promise();
     const [existing] = await connection.query(
@@ -268,7 +268,7 @@ router.delete("/:id", authenticateAdmin, async (req, res) => {
     return res.status(400).json({ message: "A valid announcement ID is required." });
   }
 
-  const scope = getGovernanceAnnouncementDeleteScope(req.user);
+  const scope = getGovernanceAnnouncementScope(req.user);
   try {
     const connection = db.promise();
     const [announcements] = await connection.query(

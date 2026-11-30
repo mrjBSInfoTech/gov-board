@@ -42,7 +42,9 @@ import RichTextEditor from "../../components/common/RichTextEditor";
 const GOVERNANCE_IMAGE_BASE_URL = `${API_BASE_URL}/uploads/admin/governanceAnnouncement`;
 
 export default function RoomGovernanceAnnouncement() {
-  const isGlobalAdmin = localStorage.getItem("admin_position") === "Super Admin";
+  const isGlobalAdmin =
+    localStorage.getItem("admin_id") === "1" &&
+    localStorage.getItem("admin_position") === "Super Admin";
   const adminCollege = localStorage.getItem("admin_college");
   const [announcements, setAnnouncements] = useState([]);
   const [title, setTitle] = useState("");
@@ -178,7 +180,7 @@ export default function RoomGovernanceAnnouncement() {
     event.target.value = "";
   };
 
-  const canDeleteAnnouncement = (announcement) =>
+  const canManageAnnouncement = (announcement) =>
     isGlobalAdmin ||
     (announcement.visibility_scope === "college" &&
       String(announcement.college || "").toLocaleLowerCase() ===
@@ -420,7 +422,7 @@ export default function RoomGovernanceAnnouncement() {
                     ))}
                   </Box>
                 )}
-                {canDeleteAnnouncement(announcement) && (
+                {canManageAnnouncement(announcement) && (
                   <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.5, mt: 1 }}>
                     <Tooltip title="Edit announcement">
                       <IconButton

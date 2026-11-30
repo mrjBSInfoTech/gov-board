@@ -55,6 +55,24 @@ export const fetchAdminAccounts = async () => {
   }
 };
 
+export const fetchAdminProfile = async () => {
+  try {
+    const res = await api.get("/accounts/admins/me");
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
+export const updateAdminProfile = async (profile) => {
+  try {
+    const res = await api.patch("/accounts/admins/me", profile);
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};
+
 export const addAdminAccount = async (formData) => {
   try {
     const res = await api.post("/accounts/admins", formData);
