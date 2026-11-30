@@ -36,6 +36,12 @@ const sanitizeLink = (value) => {
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
 };
 
+const sanitizeEmailDisplayName = (value) =>
+  String(value ?? "")
+    .replace(/[\r\n"<>]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 export function buildAnnouncementEmailAttachments({
   images = [],
   imageUploadDir = "",
@@ -149,6 +155,7 @@ export async function sendAnnouncementEmailBatch({
   subject,
   textContent,
   htmlContent,
+  senderName = "",
   attachments = [],
   transporter = null,
   createTransport = createGmailTransporter,
@@ -161,7 +168,9 @@ export async function sendAnnouncementEmailBatch({
 
   const gmailUser = String(env.GMAIL_USER || "").trim();
   const gmailPass = String(env.GMAIL_APP_PASSWORD || "").replace(/\s+/g, "").trim();
-  const senderName = String(env.GMAIL_SENDER_NAME || "GovBoard").trim();
+  const resolvedSenderName =
+    sanitizeEmailDisplayName(senderName) ||
+    sanitizeEmailDisplayName(env.GMAIL_SENDER_NAME || "GovBoard");
 
   if (!gmailUser || !gmailPass) {
     console.warn(
@@ -172,7 +181,7 @@ export async function sendAnnouncementEmailBatch({
 
   const mailTransporter =
     transporter || createTransport({ user: gmailUser, pass: gmailPass });
-  const from = senderName ? `"${senderName.replace(/"/g, "")}" <${gmailUser}>` : gmailUser;
+  const from = resolvedSenderName ? `"${resolvedSenderName}" <${gmailUser}>` : gmailUser;
 
   let sent = 0;
   for (let index = 0; index < uniqueRecipients.length; index += EMAIL_BATCH_SIZE) {
@@ -243,6 +252,7 @@ export async function notifyAnnouncementRecipients(
     roomName = null,
     title = "",
     senderLabel = "EARIST",
+    senderName = null,
     announcementBody,
     link = "",
     images = [],
@@ -289,9 +299,16 @@ export async function notifyAnnouncementRecipients(
     attachments,
   });
 
+  const resolvedSenderName =
+    sanitizeEmailDisplayName(senderName) ||
+    (senderLabel && senderLabel !== "EARIST"
+      ? sanitizeEmailDisplayName(senderLabel)
+      : "");
+
   return sendAnnouncementEmailBatch({
     recipients,
     ...emailContent,
+    senderName: resolvedSenderName,
     attachments,
     transporter,
     createTransport,

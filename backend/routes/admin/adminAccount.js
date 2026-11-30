@@ -20,6 +20,7 @@ import {
   isDuplicateEmailError,
   normalizeStudentEmail,
 } from "../../utils/shared/announcementEmailService.js";
+import { assignOfficerRoomMembership } from "../../utils/shared/roomOfficerAccess.js";
 
 const router = express.Router();
 
@@ -94,7 +95,24 @@ router.get("/", authenticateAdmin, (req, res) => {
       s.can_add,
       s.can_edit,
       s.can_delete,
-      s.can_moderate
+      s.can_moderate,
+      (
+        SELECT rm.room_id
+          FROM room_member rm
+         WHERE rm.member_id = s.student_id
+           AND rm.member_type = 'officer'
+         ORDER BY rm.date_joined DESC, rm.room_member_id DESC
+         LIMIT 1
+      ) AS room_id,
+      (
+        SELECT r.room_name
+          FROM room_member rm
+          INNER JOIN room r ON r.room_id = rm.room_id
+         WHERE rm.member_id = s.student_id
+           AND rm.member_type = 'officer'
+         ORDER BY rm.date_joined DESC, rm.room_member_id DESC
+         LIMIT 1
+      ) AS room_name
     FROM student s
     LEFT JOIN batch b ON b.batch_id = s.batch_id
     WHERE s.role IS NOT NULL${collegeFilter.sql}
@@ -412,10 +430,13 @@ router.post("/", authenticateAdmin, async (req, res) => {
     can_edit,
     can_delete,
     can_moderate,
+    room_id,
+    confirmReplace = false,
   } = req.body;
   const college = resolveAdminCollege(req, requestedCollege);
   const course = typeof requestedCourse === "string" ? requestedCourse.trim() : "";
   const { email, error: emailError } = normalizeStudentEmail(rawEmail);
+  const roomId = room_id == null || room_id === "" ? null : Number(room_id);
   if (requestedCourse != null && typeof requestedCourse !== "string") {
     return res.status(400).json({ message: "Course must be text." });
   }
@@ -440,6 +461,11 @@ router.post("/", authenticateAdmin, async (req, res) => {
       .status(400)
       .json({ message: "Please fill all the required fields" });
   }
+  if (!Number.isSafeInteger(roomId) || roomId < 1) {
+    return res
+      .status(400)
+      .json({ message: "Please select a valid room for this officer." });
+  }
   if (course.length > 150) {
     return res.status(400).json({ message: "Course must be 150 characters or fewer." });
   }
@@ -451,9 +477,11 @@ router.post("/", authenticateAdmin, async (req, res) => {
     can_moderate,
   });
 
+  const connection = db.promise();
+  let transactionStarted = false;
   try {
-    const connection = db.promise();
     await connection.beginTransaction();
+    transactionStarted = true;
 
     const batchId = await resolveBatchId(connection, year, section);
     const [result] = await connection.query(
@@ -478,11 +506,37 @@ router.post("/", authenticateAdmin, async (req, res) => {
       ],
     );
 
+    const membershipResult = await assignOfficerRoomMembership(connection, req, {
+      roomId,
+      studentId: result.insertId,
+      position: position.trim(),
+      confirmReplace: toBoolean(confirmReplace),
+    });
+    if (!membershipResult.ok) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(membershipResult.status).json({
+        message: membershipResult.message,
+        ...(membershipResult.requiresConfirmation
+          ? { requiresConfirmation: true }
+          : {}),
+      });
+    }
+
     await connection.commit();
+    transactionStarted = false;
 
     req.auditTargetId = result.insertId;
+    req.auditRoomId = roomId;
     res.status(201).json({ message: "Officer account created successfully" });
   } catch (err) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackErr) {
+        console.error("Rollback failed:", rollbackErr);
+      }
+    }
     if (err.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         message: isDuplicateEmailError(err)
@@ -518,6 +572,9 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     can_edit,
     can_delete,
     can_moderate,
+    room_id,
+    previous_room_id,
+    confirmReplace = false,
   } = req.body;
   const college = resolveAdminCollege(req, requestedCollege);
   const course = typeof requestedCourse === "string" ? requestedCourse.trim() : "";
@@ -609,6 +666,34 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     if (officerResult.affectedRows === 0) {
       await connection.rollback();
       return res.status(404).json({ message: "Officer not found" });
+    }
+
+    const hasRoomId = room_id != null && room_id !== "";
+    if (hasRoomId) {
+      const membershipResult = await assignOfficerRoomMembership(connection, req, {
+        roomId: Number(room_id),
+        studentId: Number(id),
+        position: position.trim(),
+        previousRoomId: previous_room_id ? Number(previous_room_id) : null,
+        confirmReplace: toBoolean(confirmReplace),
+      });
+      if (!membershipResult.ok) {
+        await connection.rollback();
+        return res.status(membershipResult.status).json({
+          message: membershipResult.message,
+          ...(membershipResult.requiresConfirmation
+            ? { requiresConfirmation: true }
+            : {}),
+        });
+      }
+      req.auditRoomId = Number(room_id);
+    } else {
+      await connection.query(
+        `UPDATE room_member
+            SET position = ?
+          WHERE member_id = ? AND member_type = 'officer'`,
+        [position.trim(), id],
+      );
     }
 
     await connection.commit();

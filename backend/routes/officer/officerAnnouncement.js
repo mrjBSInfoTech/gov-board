@@ -34,6 +34,49 @@ const uploadDir = path.join(
 );
 
 const upload = createAnnouncementImageUpload(uploadDir);
+
+/** Dispatches room announcement email notifications with the officer's name as sender. */
+const dispatchRoomAnnouncementEmail = ({
+  officerId,
+  governancePosition,
+  roomId,
+  title,
+  announcementBody,
+  link,
+  images,
+  isUpdate = false,
+  logPrefix,
+}) => {
+  void db
+    .promise()
+    .query("SELECT first_name, last_name FROM student WHERE student_id = ? LIMIT 1", [
+      officerId,
+    ])
+    .then(([officerRows]) => {
+      const officer = officerRows[0];
+      const fullName = officer
+        ? `${String(officer.first_name || "").trim()} ${String(officer.last_name || "").trim()}`.trim()
+        : "";
+      const senderLabel = [governancePosition, fullName]
+        .filter(Boolean)
+        .join(" ");
+      return notifyAnnouncementRecipients(db.promise(), {
+        scope: "room",
+        roomId,
+        title,
+        senderLabel: senderLabel || "Room Officer",
+        senderName: fullName || "Room Officer",
+        announcementBody,
+        link,
+        images,
+        imageUploadDir: uploadDir,
+        isUpdate,
+      });
+    })
+    .catch((emailError) => {
+      console.error(logPrefix, emailError);
+    });
+};
 const uploadAnnouncementImages = (req, res, next) => {
   upload.fields([{ name: "files" }, { name: "file", maxCount: 1 }])(
     req,
@@ -255,33 +298,16 @@ router.post(
       }
 
       const trimmedLink = link?.trim() || null;
-      void db
-        .promise()
-        .query("SELECT first_name, last_name FROM student WHERE student_id = ? LIMIT 1", [
-          req.user.officer_id,
-        ])
-        .then(([officerRows]) => {
-          const officer = officerRows[0];
-          const fullName = officer
-            ? `${officer.first_name} ${officer.last_name}`.trim()
-            : "";
-          const senderLabel = [req.governancePosition, fullName]
-            .filter(Boolean)
-            .join(" ");
-          return notifyAnnouncementRecipients(db.promise(), {
-            scope: "room",
-            roomId: req.roomId,
-            title,
-            senderLabel: senderLabel || "Room Officer",
-            announcementBody: sanitizedBody,
-            link: trimmedLink,
-            images: imageNames,
-            imageUploadDir: uploadDir,
-          });
-        })
-        .catch((emailError) => {
-          console.error("Room announcement email dispatch error:", emailError);
-        });
+      dispatchRoomAnnouncementEmail({
+        officerId: req.user.officer_id,
+        governancePosition: req.governancePosition,
+        roomId: req.roomId,
+        title,
+        announcementBody: sanitizedBody,
+        link: trimmedLink,
+        images: imageNames,
+        logPrefix: "Room announcement email dispatch error:",
+      });
 
       res.json({
         message: "Announcement added successfully",
@@ -374,34 +400,17 @@ router.put(
 
         if (sendUpdateEmail) {
           const trimmedLink = link?.trim() || null;
-          void db
-            .promise()
-            .query("SELECT first_name, last_name FROM student WHERE student_id = ? LIMIT 1", [
-              req.user.officer_id,
-            ])
-            .then(([officerRows]) => {
-              const officer = officerRows[0];
-              const fullName = officer
-                ? `${officer.first_name} ${officer.last_name}`.trim()
-                : "";
-              const senderLabel = [req.governancePosition, fullName]
-                .filter(Boolean)
-                .join(" ");
-              return notifyAnnouncementRecipients(db.promise(), {
-                scope: "room",
-                roomId: req.roomId,
-                title,
-                senderLabel: senderLabel || "Room Officer",
-                announcementBody: sanitizedBody,
-                link: trimmedLink,
-                images: imageNames,
-                imageUploadDir: uploadDir,
-                isUpdate: true,
-              });
-            })
-            .catch((emailError) => {
-              console.error("Room announcement update email dispatch error:", emailError);
-            });
+          dispatchRoomAnnouncementEmail({
+            officerId: req.user.officer_id,
+            governancePosition: req.governancePosition,
+            roomId: req.roomId,
+            title,
+            announcementBody: sanitizedBody,
+            link: trimmedLink,
+            images: imageNames,
+            isUpdate: true,
+            logPrefix: "Room announcement update email dispatch error:",
+          });
         }
 
         res.json({ message: "Announcement updated successfully" });

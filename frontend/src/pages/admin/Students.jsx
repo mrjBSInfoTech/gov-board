@@ -292,6 +292,7 @@ export default function Students() {
             { label: "Student Number", key: "student_number" },
             { label: "Email", key: "email" },
             { label: "Position", key: "position" },
+            { label: "Room", render: (account) => account.room_name || "—" },
             { label: "College", key: "college" },
             { label: "Course", key: "course" },
             { label: "Year", key: "year" },

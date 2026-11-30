@@ -69,6 +69,12 @@ function AccountInfo({ open, handleClose, selectedAccount }) {
               <strong>Role:</strong> {capitalize(officer.role)}
             </Typography>
             <Typography variant="body2">
+              <strong>Position:</strong> {officer.position || "N/A"}
+            </Typography>
+            <Typography variant="body2">
+              <strong>Assigned Room:</strong> {officer.room_name || "Unassigned"}
+            </Typography>
+            <Typography variant="body2">
               <strong>Year:</strong> {officer.year || "N/A"}
             </Typography>
             <Typography variant="body2">

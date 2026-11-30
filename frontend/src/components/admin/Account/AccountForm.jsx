@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -24,6 +23,8 @@ import {
 } from "@mui/material";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+import { fetchRooms } from "../../../api/admin/roomAPI";
+import { getRoomAudienceLabel } from "../../../utils/roomAudience";
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return (
@@ -48,6 +49,7 @@ const emptyForm = {
   college: "",
   course: "",
   position: "",
+  room_id: "",
   year: "",
   section: "",
   password: "",
@@ -90,13 +92,12 @@ const ROLE_PERMISSIONS = {
 
 const POSITION_OPTIONS = [
   "Mayor",
-  "Vice Mayor",
+  "Vice-Mayor",
   "Secretary",
   "Treasurer",
   "Auditor",
-  "Peace Officer",
-  "P.R.O.",
-  "Representative",
+  "P.I.O.",
+  "Protocol Officer",
 ];
 
 function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
@@ -106,6 +107,9 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
     localStorage.getItem("admin_id") === "1" &&
     localStorage.getItem("admin_position") === "Super Admin";
   const [formData, setFormData] = useState(emptyForm);
+  const [rooms, setRooms] = useState([]);
+  const [loadingRooms, setLoadingRooms] = useState(false);
+  const [requiresConfirmation, setRequiresConfirmation] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -113,6 +117,19 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
 
   useEffect(() => {
     if (!open) return;
+    let active = true;
+    setLoadingRooms(true);
+    fetchRooms()
+      .then((roomList) => {
+        if (active) setRooms(Array.isArray(roomList) ? roomList : []);
+      })
+      .catch(() => {
+        if (active) setRooms([]);
+      })
+      .finally(() => {
+        if (active) setLoadingRooms(false);
+      });
+
     if (selectedAccount) {
       setFormData({
         student_number: toText(selectedAccount.student_number),
@@ -120,6 +137,7 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         college: toText(selectedAccount.college),
         course: toText(selectedAccount.course),
         position: toText(selectedAccount.position),
+        room_id: selectedAccount.room_id ? String(selectedAccount.room_id) : "",
         first_name: toText(selectedAccount.first_name),
         last_name: toText(selectedAccount.last_name),
         year: toText(selectedAccount.year),
@@ -135,9 +153,13 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
     } else {
       setFormData({ ...emptyForm, college: adminCollege });
     }
+    setRequiresConfirmation(false);
     setError("");
     setShowPassword(false);
     setShowConfirm(false);
+    return () => {
+      active = false;
+    };
   }, [adminCollege, open, selectedAccount]);
 
   const handleKeyDown = (event) => {
@@ -189,15 +211,17 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
       ...prev,
       [name]: value,
     }));
+    setRequiresConfirmation(false);
     setError("");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (confirmReplace = false) => {
     const studentNumber = toText(formData.student_number).trim();
     const college = toText(formData.college).trim();
     const firstName = toText(formData.first_name).trim();
     const lastName = toText(formData.last_name).trim();
     const position = toText(formData.position).trim();
+    const roomId = Number(formData.room_id);
     const year = toText(formData.year).trim();
     const section = toText(formData.section).trim();
     const password = toText(formData.password).trim();
@@ -217,6 +241,10 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
     }
     if (!position) {
       setError("Position is required.");
+      return;
+    }
+    if (!Number.isSafeInteger(roomId) || roomId < 1) {
+      setError("Please select a room for this officer.");
       return;
     }
     if (!year || !section) {
@@ -246,6 +274,8 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         college,
         course: toText(formData.course).trim(),
         position,
+        room_id: roomId,
+        previous_room_id: selectedAccount?.room_id || null,
         first_name: firstName,
         last_name: lastName,
         year,
@@ -255,15 +285,18 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         can_edit: formData.can_edit,
         can_delete: formData.can_delete,
         can_moderate: formData.can_moderate,
+        confirmReplace: confirmReplace === true,
       };
       if (password) payload.password = password;
 
       await onSubmit(payload);
     } catch (submitError) {
+      const responseData = submitError.response?.data;
       const errorMsg =
-        submitError.response?.data?.message ||
+        responseData?.message ||
         submitError.message ||
         "Unable to save officer account.";
+      setRequiresConfirmation(Boolean(responseData?.requiresConfirmation));
       setError(errorMsg);
     } finally {
       setLoading(false);
@@ -356,30 +389,53 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
           />
 
           {/* Position */}
-          <Autocomplete
-            freeSolo
-            options={POSITION_OPTIONS}
-            value={formData.position}
-            onInputChange={(event, newInputValue) => {
-              setFormData((prev) => ({ ...prev, position: newInputValue }));
-              setError("");
-            }}
-            onChange={(event, newValue) => {
-              setFormData((prev) => ({ ...prev, position: newValue || "" }));
-              setError("");
-            }}
-            disabled={loading}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Position"
-                name="position"
-                required
-                size="small"
-                placeholder="Select or type position"
-              />
-            )}
-          />
+          <FormControl fullWidth size="small" required disabled={loading}>
+            <InputLabel id="officer-position-label">Position</InputLabel>
+            <Select
+              labelId="officer-position-label"
+              name="position"
+              value={formData.position}
+              label="Position"
+              onChange={handleChange}
+            >
+              {formData.position && !POSITION_OPTIONS.includes(formData.position) && (
+                <MenuItem value={formData.position}>{formData.position}</MenuItem>
+              )}
+              {POSITION_OPTIONS.map((position) => (
+                <MenuItem key={position} value={position}>
+                  {position}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+
+          {/* Room Assignment */}
+          <FormControl
+            fullWidth
+            size="small"
+            required
+            disabled={loading || loadingRooms}
+          >
+            <InputLabel id="officer-room-label">Assigned Room</InputLabel>
+            <Select
+              labelId="officer-room-label"
+              name="room_id"
+              value={formData.room_id}
+              label="Assigned Room"
+              onChange={handleChange}
+            >
+              {rooms.map((room) => (
+                <MenuItem key={room.room_id} value={String(room.room_id)}>
+                  {room.room_name} ({getRoomAudienceLabel(room)})
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+          {!loadingRooms && rooms.length === 0 && (
+            <Alert severity="warning">
+              No rooms are available yet. Create a room before adding an officer.
+            </Alert>
+          )}
 
           {/* Year & Section Row */}
           <Box
@@ -561,15 +617,27 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         <Button onClick={handleClose} color="inherit" disabled={loading}>
           Cancel
         </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          color="primary"
-          disabled={loading}
-          startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
-        >
-          {isEdit ? "Update Account" : "Create Account"}
-        </Button>
+        {requiresConfirmation ? (
+          <Button
+            onClick={() => handleSubmit(true)}
+            variant="contained"
+            color="warning"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
+          >
+            Confirm Replacement
+          </Button>
+        ) : (
+          <Button
+            onClick={() => handleSubmit(false)}
+            variant="contained"
+            color="primary"
+            disabled={loading || (!loadingRooms && rooms.length === 0)}
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
+          >
+            {isEdit ? "Update Account" : "Create Account"}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

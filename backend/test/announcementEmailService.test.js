@@ -89,6 +89,14 @@ test("announcementFormat sanitizes unsafe markup, converts font tags, and valida
     '<p><span style="color: #dc2626; font-size: 20px">Important</span></p><span style="font-size: 24px">Headline</span>',
   );
   assert.equal(stripAnnouncementHtml("<ul><li>One</li><li>Two</li></ul>"), "• One\n• Two");
+
+  const decorated = sanitizeAnnouncementHtml(
+    '<p><u>Underlined</u> <s>Strike</s> <del>Deleted</del> <span style="text-decoration-line: underline">CSS Underline</span> <span style="text-decoration: line-through solid rgb(0, 0, 0)">CSS Strike</span></p>',
+  );
+  assert.equal(
+    decorated,
+    '<p><u>Underlined</u> <s>Strike</s> <s>Deleted</s> <span style="text-decoration: underline">CSS Underline</span> <span style="text-decoration: line-through">CSS Strike</span></p>',
+  );
 });
 
 test("sendAnnouncementEmailBatch chunks recipients into BCC batches via Gmail SMTP transporter", async () => {
@@ -219,9 +227,59 @@ test("notifyAnnouncementRecipients attaches uploaded images inline via CID and s
     });
 
     assert.equal(sentMails.length, 1);
+    assert.equal(sentMails[0].from, '"John Doe" <sender@gmail.com>');
     assert.equal(sentMails[0].attachments.length, 1);
     assert.match(sentMails[0].html, /<img src="cid:announcement-image-1@govboard"/);
   } finally {
     await fs.promises.rm(tempDir, { recursive: true, force: true });
   }
+});
+
+test("sendAnnouncementEmailBatch and notifyAnnouncementRecipients use the sender user's name in From", async () => {
+  const directMails = [];
+  await sendAnnouncementEmailBatch({
+    recipients: ["student@example.com"],
+    subject: "Test",
+    textContent: "Body",
+    htmlContent: "<p>Body</p>",
+    senderName: 'John "JD" Doe\r\n<admin>',
+    transporter: {
+      async sendMail(mail) {
+        directMails.push(mail);
+      },
+    },
+    env: {
+      GMAIL_USER: "sender@gmail.com",
+      GMAIL_APP_PASSWORD: "testpassword",
+      GMAIL_SENDER_NAME: "GovBoard",
+    },
+  });
+  assert.equal(directMails[0].from, '"John JD Doe admin" <sender@gmail.com>');
+
+  const notifiedMails = [];
+  const connection = {
+    async query(sql) {
+      if (sql.includes("FROM room WHERE")) return [[{ room_name: "BSIT 3A" }]];
+      return [[{ email: "student@example.com" }]];
+    },
+  };
+  await notifyAnnouncementRecipients(connection, {
+    scope: "room",
+    roomId: 5,
+    senderLabel: "Mayor John Doe",
+    senderName: "John Doe",
+    announcementBody: "Hello",
+    transporter: {
+      async sendMail(mail) {
+        notifiedMails.push(mail);
+      },
+    },
+    env: {
+      GMAIL_USER: "sender@gmail.com",
+      GMAIL_APP_PASSWORD: "testpassword",
+      GMAIL_SENDER_NAME: "GovBoard",
+    },
+  });
+  assert.equal(notifiedMails[0].from, '"John Doe" <sender@gmail.com>');
+  assert.match(notifiedMails[0].html, /BSIT 3A - Posted by Mayor John Doe/);
 });

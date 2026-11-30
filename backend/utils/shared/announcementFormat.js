@@ -75,7 +75,7 @@ export const escapeHtml = (value) =>
     .replace(/'/g, "&#39;");
 
 export const hasHtmlMarkup = (value) =>
-  /<\/?(?:p|br|div|b|strong|i|em|u|s|strike|span|h1|h2|h3|ul|ol|li|blockquote|font)\b[^>]*>/i.test(
+  /<\/?(?:p|br|div|b|strong|i|em|u|s|strike|del|span|h1|h2|h3|ul|ol|li|blockquote|font)\b[^>]*>/i.test(
     String(value ?? ""),
   );
 
@@ -99,9 +99,19 @@ const getAttributeValue = (rawAttrs, attrName) => {
   return match ? match[1] ?? match[2] ?? match[3] ?? "" : "";
 };
 
+const normalizeTextDecoration = (val) => {
+  const lower = String(val ?? "").toLowerCase().trim();
+  if (lower === "none") return "none";
+  const tokens = [];
+  if (/\bunderline\b/.test(lower)) tokens.push("underline");
+  if (/\bline-through\b/.test(lower)) tokens.push("line-through");
+  return tokens.join(" ");
+};
+
 const sanitizeStyleString = (styleText, extraStyles = []) => {
   const declarations = [];
   const entries = String(styleText || "").split(";");
+  let textDecoration = "";
 
   for (const entry of entries) {
     const colonIndex = entry.indexOf(":");
@@ -123,12 +133,16 @@ const sanitizeStyleString = (styleText, extraStyles = []) => {
       declarations.push(`font-weight: ${val}`);
     } else if (prop === "font-style" && /^(normal|italic|oblique)$/i.test(val)) {
       declarations.push(`font-style: ${val.toLowerCase()}`);
-    } else if (
-      prop === "text-decoration" &&
-      /^(none|underline|line-through|underline line-through)$/i.test(val)
-    ) {
-      declarations.push(`text-decoration: ${val.toLowerCase()}`);
+    } else if (prop === "text-decoration" || prop === "text-decoration-line") {
+      const normalizedDecoration = normalizeTextDecoration(val);
+      if (normalizedDecoration) {
+        textDecoration = normalizedDecoration;
+      }
     }
+  }
+
+  if (textDecoration) {
+    declarations.push(`text-decoration: ${textDecoration}`);
   }
 
   for (const extra of extraStyles) {
@@ -152,7 +166,7 @@ export function sanitizeAnnouncementHtml(input) {
 
   html = html.replace(/<!--[\s\S]*?-->/g, "");
 
-  return html.replace(/<\/?([a-z0-9-]+)([^>]*)>/gi, (fullMatch, rawTag, rawAttrs) => {
+  const sanitized = html.replace(/<\/?([a-z0-9-]+)([^>]*)>/gi, (fullMatch, rawTag, rawAttrs) => {
     const isClosing = fullMatch.startsWith("</");
     let tag = rawTag.toLowerCase();
 
@@ -169,6 +183,10 @@ export function sanitizeAnnouncementHtml(input) {
       }
       const safeStyle = sanitizeStyleString(getAttributeValue(rawAttrs, "style"), extraStyles);
       return safeStyle ? `<span style="${escapeHtml(safeStyle)}">` : "<span>";
+    }
+
+    if (tag === "del") {
+      tag = "s";
     }
 
     if (!ALLOWED_TAGS.has(tag)) {
@@ -191,6 +209,8 @@ export function sanitizeAnnouncementHtml(input) {
     const safeStyle = sanitizeStyleString(getAttributeValue(rawAttrs, "style"), extraStyles);
     return safeStyle ? `<${tag} style="${escapeHtml(safeStyle)}">` : `<${tag}>`;
   });
+
+  return sanitized.trim();
 }
 
 export function stripAnnouncementHtml(input) {

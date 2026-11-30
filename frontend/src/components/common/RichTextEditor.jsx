@@ -47,6 +47,74 @@ const TEXT_SIZES = [
   { label: "Heading", value: "5" },
 ];
 
+const INLINE_FORMAT_TAGS = new Set([
+  "B",
+  "STRONG",
+  "I",
+  "EM",
+  "U",
+  "S",
+  "STRIKE",
+  "DEL",
+  "SPAN",
+  "FONT",
+]);
+
+const HEADING_FORMAT_TAGS = new Set(["H1", "H2", "H3"]);
+
+const cleanPastedHtml = (rawHtml) => {
+  const fragmentMatch = String(rawHtml || "").match(
+    /<!--StartFragment-->([\s\S]*?)<!--EndFragment-->/i,
+  );
+  const targetHtml = fragmentMatch ? fragmentMatch[1] : String(rawHtml || "");
+  return sanitizeAnnouncementHtml(targetHtml)
+    .replace(/(<\/?(?:p|div|ul|ol|li|h[1-6]|blockquote)\b[^>]*>)\s*\r?\n\s*/gi, "$1")
+    .replace(/\s*\r?\n\s*(<\/?(?:p|div|ul|ol|li|h[1-6]|blockquote)\b[^>]*>)/gi, "$1")
+    .replace(
+      /^(?:\s|&nbsp;|<br\s*\/?>|<(?:p|div|span)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/(?:p|div|span)>)+/i,
+      "",
+    )
+    .replace(
+      /(?:\s|&nbsp;|<br\s*\/?>|<(?:p|div|span)\b[^>]*>(?:\s|&nbsp;|<br\s*\/?>)*<\/(?:p|div|span)>)+$/i,
+      "",
+    )
+    .trim();
+};
+
+const stripFormattingFromNode = (node) => {
+  if (!node) return null;
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.cloneNode(true);
+  }
+  if (node.nodeType === Node.DOCUMENT_FRAGMENT_NODE) {
+    const fragment = document.createDocumentFragment();
+    Array.from(node.childNodes).forEach((child) => {
+      const cleaned = stripFormattingFromNode(child);
+      if (cleaned) fragment.appendChild(cleaned);
+    });
+    return fragment;
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return null;
+
+  const tagName = node.tagName.toUpperCase();
+  if (INLINE_FORMAT_TAGS.has(tagName)) {
+    const fragment = document.createDocumentFragment();
+    Array.from(node.childNodes).forEach((child) => {
+      const cleaned = stripFormattingFromNode(child);
+      if (cleaned) fragment.appendChild(cleaned);
+    });
+    return fragment;
+  }
+
+  const nextTag = HEADING_FORMAT_TAGS.has(tagName) ? "p" : tagName.toLowerCase();
+  const nextElement = document.createElement(nextTag);
+  Array.from(node.childNodes).forEach((child) => {
+    const cleaned = stripFormattingFromNode(child);
+    if (cleaned) nextElement.appendChild(cleaned);
+  });
+  return nextElement;
+};
+
 export default function RichTextEditor({
   label = "Announcement",
   value = "",
@@ -115,7 +183,7 @@ export default function RichTextEditor({
   const runCommand = (command, commandValue = null) => {
     if (disabled) return;
     editorRef.current?.focus();
-    document.execCommand("styleWithCSS", false, true);
+    document.execCommand("styleWithCSS", false, false);
     document.execCommand(command, false, commandValue);
     emitChange();
   };
@@ -126,6 +194,96 @@ export default function RichTextEditor({
     editorRef.current?.focus();
     restoreSelection();
     runCommand("fontSize", nextSize);
+  };
+
+  const handleClearFormatting = () => {
+    if (disabled || !editorRef.current) return;
+    const editor = editorRef.current;
+    editor.focus();
+    restoreSelection();
+    document.execCommand("styleWithCSS", false, false);
+
+    const selection = window.getSelection();
+    if (selection && selection.rangeCount > 0) {
+      const range = selection.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) {
+        if (!range.collapsed) {
+          document.execCommand("removeFormat", false, null);
+          document.execCommand("unlink", false, null);
+
+          const updatedRange =
+            selection.rangeCount > 0 ? selection.getRangeAt(0) : range;
+          if (!updatedRange.collapsed && editor.contains(updatedRange.commonAncestorContainer)) {
+            const cleanedFragment = stripFormattingFromNode(updatedRange.extractContents());
+            const marker = document.createTextNode("");
+            cleanedFragment.appendChild(marker);
+            updatedRange.insertNode(cleanedFragment);
+
+            const nextRange = document.createRange();
+            nextRange.setStartAfter(marker);
+            nextRange.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(nextRange);
+            marker.remove();
+          }
+        } else {
+          for (const cmd of ["bold", "italic", "underline", "strikeThrough"]) {
+            try {
+              if (document.queryCommandState(cmd)) {
+                document.execCommand(cmd, false, null);
+              }
+            } catch {
+              // Ignore unsupported queryCommandState checks.
+            }
+          }
+
+          let blockNode =
+            range.startContainer.nodeType === Node.ELEMENT_NODE
+              ? range.startContainer
+              : range.startContainer.parentElement;
+          while (
+            blockNode &&
+            blockNode !== editor &&
+            !/^(P|DIV|LI|H1|H2|H3|BLOCKQUOTE)$/i.test(blockNode.tagName)
+          ) {
+            blockNode = blockNode.parentElement;
+          }
+
+          if (blockNode && blockNode !== editor) {
+            const cleanedBlock = stripFormattingFromNode(blockNode);
+            if (cleanedBlock) {
+              blockNode.replaceWith(cleanedBlock);
+              const nextRange = document.createRange();
+              nextRange.selectNodeContents(cleanedBlock);
+              nextRange.collapse(false);
+              selection.removeAllRanges();
+              selection.addRange(nextRange);
+            }
+          } else {
+            const cleanedAll = stripFormattingFromNode(
+              (() => {
+                const fullRange = document.createRange();
+                fullRange.selectNodeContents(editor);
+                return fullRange.extractContents();
+              })(),
+            );
+            if (cleanedAll) {
+              editor.appendChild(cleanedAll);
+              const nextRange = document.createRange();
+              nextRange.selectNodeContents(editor);
+              nextRange.collapse(false);
+              selection.removeAllRanges();
+              selection.addRange(nextRange);
+            }
+          }
+        }
+      }
+    }
+
+    document.execCommand("justifyLeft", false, null);
+    setTextSize("3");
+    saveSelection();
+    emitChange();
   };
 
   const saveSelection = () => {
@@ -161,13 +319,22 @@ export default function RichTextEditor({
   const handlePaste = (event) => {
     if (disabled) return;
     event.preventDefault();
-    const htmlData = event.clipboardData?.getData("text/html");
+    const htmlData = event.clipboardData?.getData("text/html") || "";
     const textData = event.clipboardData?.getData("text/plain") || "";
-    if (htmlData) {
-      const cleaned = sanitizeAnnouncementHtml(htmlData);
-      document.execCommand("insertHTML", false, cleaned);
+    const cleanedHtml = htmlData ? cleanPastedHtml(htmlData) : "";
+    const isEditorEmpty = !stripAnnouncementHtml(editorRef.current?.innerHTML || "");
+
+    if (isEditorEmpty && editorRef.current) {
+      editorRef.current.innerHTML = "";
+    }
+
+    if (cleanedHtml) {
+      document.execCommand("insertHTML", false, cleanedHtml);
     } else {
-      document.execCommand("insertText", false, textData);
+      const cleanedText = isEditorEmpty
+        ? textData.replace(/^[\s\u00A0]+/, "")
+        : textData.replace(/^(?:[ \t\u00A0]*\r?\n)+/, "");
+      document.execCommand("insertText", false, cleanedText);
     }
     emitChange();
   };
@@ -332,7 +499,20 @@ export default function RichTextEditor({
 
           <Divider orientation="vertical" flexItem sx={{ mx: 0.25 }} />
 
-          {toggleButton("Clear Formatting", "removeFormat", FormatClearIcon)}
+          <Tooltip title="Clear Formatting">
+            <span>
+              <IconButton
+                size="small"
+                disabled={disabled}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={handleClearFormatting}
+                sx={{ borderRadius: 1 }}
+                aria-label="Clear Formatting"
+              >
+                <FormatClearIcon fontSize="small" />
+              </IconButton>
+            </span>
+          </Tooltip>
         </Box>
 
         {/* Editable Area */}
@@ -357,8 +537,14 @@ export default function RichTextEditor({
             contentEditable={!disabled}
             suppressContentEditableWarning
             onInput={emitChange}
-            onKeyUp={refreshActiveFormats}
-            onMouseUp={refreshActiveFormats}
+            onKeyUp={() => {
+              saveSelection();
+              refreshActiveFormats();
+            }}
+            onMouseUp={() => {
+              saveSelection();
+              refreshActiveFormats();
+            }}
             onPaste={handlePaste}
             onFocus={() => {
               focusedRef.current = true;
@@ -387,6 +573,8 @@ export default function RichTextEditor({
               whiteSpace: "pre-wrap",
               "& ul, & ol": { pl: 3, my: 0.75 },
               "& p": { my: 0.5 },
+              "& p:first-of-type": { mt: 0 },
+              "& p:last-of-type": { mb: 0 },
             }}
           />
         </Box>
