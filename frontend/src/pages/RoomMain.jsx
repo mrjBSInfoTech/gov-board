@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Helmet } from "react-helmet-async";
-import { useNavigate } from "react-router-dom";
 import {
   Alert,
   Box,
   Button,
-  Card,
-  CardActions,
-  CardContent,
-  Chip,
   CircularProgress,
-  Grid,
+  Paper,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
+import RoomCard from "../components/room/RoomCard";
 import RoomLeaveDialog from "../components/room/RoomLeaveDialog";
 import { fetchMyRooms, requestRoomJoin } from "../api/roomAPI";
 import { leaveRoom as leaveOfficerRoom } from "../api/officer/announcementAPI";
@@ -25,7 +21,6 @@ export default function RoomMain({ role }) {
   const isOfficer = role === "officer";
   const basePath = `/${role}`;
   const leaveRoom = isOfficer ? leaveOfficerRoom : leaveStudentRoom;
-  const navigate = useNavigate();
   const [rooms, setRooms] = useState([]);
   const [roomCode, setRoomCode] = useState("");
   const [loading, setLoading] = useState(true);
@@ -203,65 +198,13 @@ export default function RoomMain({ role }) {
           </Box>
         </Box>
       ) : (
-        <Grid container spacing={2}>
-          {rooms.map((room) => (
-            <Grid key={room.room_id} size={{ xs: 12, md: 6, lg: 4 }}>
-              <Card variant="outlined" sx={{ height: "100%", borderRadius: 3 }}>
-                <CardContent>
-                  <Stack
-                    direction="row"
-                    alignItems="flex-start"
-                    justifyContent="space-between"
-                    spacing={1}
-                  >
-                    <Box>
-                      <Typography variant="h6" sx={{ fontWeight: 750 }}>
-                        {room.room_name}
-                      </Typography>
-                      {room.description && (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ mt: 0.5 }}
-                        >
-                          {room.description}
-                        </Typography>
-                      )}
-                      <Typography variant="body2" color="text.secondary">
-                        {room.college || "College room"} · Code {room.room_number}
-                      </Typography>
-                    </Box>
-                    <Chip
-                      size="small"
-                      label={
-                        room.member_type === "officer"
-                          ? room.position || "Officer"
-                          : "Student"
-                      }
-                      color={room.member_type === "officer" ? "primary" : "default"}
-                    />
-                  </Stack>
-                </CardContent>
-                <CardActions sx={{ px: 2, pb: 2, justifyContent: "space-between" }}>
-                  <Button
-                    variant="contained"
-                    onClick={() =>
-                      navigate(`${basePath}/rooms/${room.room_id}/hub`)
-                    }
-                  >
-                    Open Hub
-                  </Button>
-                  <Button
-                    color="error"
-                    onClick={() => setSelectedRoom(room)}
-                  >
-                    Leave
-                  </Button>
-                </CardActions>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+          <RoomCard
+            rooms={rooms}
+            basePath={basePath}
+            onLeave={(targetRoom) => setSelectedRoom(targetRoom)}
+          />
+        </Paper>
       )}
 
       <RoomLeaveDialog

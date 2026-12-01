@@ -1,3 +1,4 @@
+import React from "react";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -12,9 +13,15 @@ import {
   InputLabel,
   MenuItem,
   Select,
+  Slide,
   Stack,
   TextField,
 } from "@mui/material";
+
+// Animation transition
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const emptyForm = {
   username: "",
@@ -26,12 +33,7 @@ const emptyForm = {
   can_edit_students: false,
 };
 
-export default function AdminForm({
-  open,
-  onClose,
-  selectedAdmin,
-  onSubmit,
-}) {
+export default function AdminForm({ open, onClose, selectedAdmin, onSubmit }) {
   const isEditing = Boolean(selectedAdmin);
   const isPrimaryAdmin = Number(selectedAdmin?.admin_id) === 1;
   const [form, setForm] = useState(emptyForm);
@@ -103,7 +105,13 @@ export default function AdminForm({
   };
 
   return (
-    <Dialog open={open} onClose={saving ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={saving ? undefined : onClose}
+      TransitionComponent={Transition}
+      fullWidth
+      maxWidth="sm"
+    >
       <form onSubmit={handleSubmit}>
         <DialogTitle>
           {isEditing ? "Edit Admin Account" : "Create Admin Account"}
@@ -195,7 +203,9 @@ export default function AdminForm({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={onClose} disabled={saving}>Cancel</Button>
+          <Button onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
           <Button type="submit" variant="contained" disabled={saving}>
             Save
           </Button>

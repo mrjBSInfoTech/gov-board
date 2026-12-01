@@ -5,7 +5,6 @@ import {
   Box,
   Button,
   CircularProgress,
-  Grid,
   Paper,
   Slide,
   Snackbar,
@@ -15,7 +14,12 @@ import AddIcon from "@mui/icons-material/Add";
 import RoomCard from "../../components/admin/Room/RoomCard";
 import RoomForm from "../../components/admin/Room/RoomForm";
 import RoomDelete from "../../components/admin/Room/RoomDelete";
-import { fetchRooms, addRoom, updateRoom, deleteRoom } from "../../api/admin/roomAPI";
+import {
+  fetchRooms,
+  addRoom,
+  updateRoom,
+  deleteRoom,
+} from "../../api/admin/roomAPI";
 
 // Slide Transition for Snackbar
 function SlideTransition(props) {
@@ -150,25 +154,27 @@ export default function Dashboard() {
           gap: 1,
         }}
       >
-        <Typography
-          variant="h4"
-          sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 } }}
-        >
-          Rooms
-        </Typography>
+        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
+          >
+            Rooms
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Manage rooms and their associated codes
+          </Typography>
+        </Box>
 
         <Button
           variant="contained"
           color="primary"
           startIcon={<AddIcon />}
           onClick={handleOpenRoomAdd}
-          sx={{
-            width: { xs: "100%", sm: 150 },
-            height: { xs: 35, sm: 45 },
-            minWidth: { xs: 45, sm: 50 },
-            fontSize: { xs: 12, sm: 16 },
-            padding: 0,
-          }}
         >
           Create Room
         </Button>
@@ -206,22 +212,15 @@ export default function Dashboard() {
             </Button>
           </Box>
         ) : (
-          <Grid container spacing={2.5}>
-            {rooms.map((room) => (
-              <Grid item xs={12} sm={6} md={4} lg={3} key={room.room_id}>
-                <RoomCard
-                  room={room}
-                  onEdit={handleOpenRoomEdit}
-                  onDelete={handleOpenRoomDelete}
-                  onCopy={handleCopyCode}
-                  copied={copiedId}
-                />
-              </Grid>
-            ))}
-          </Grid>
+          <RoomCard
+            rooms={rooms}
+            onEdit={handleOpenRoomEdit}
+            onDelete={handleOpenRoomDelete}
+            onCopy={handleCopyCode}
+            copied={copiedId}
+          />
         )}
       </Paper>
-
 
       {/* Modals */}
       <RoomForm

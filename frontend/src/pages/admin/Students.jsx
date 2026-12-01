@@ -5,25 +5,19 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  Divider,
   FormControl,
-  IconButton,
   InputAdornment,
   MenuItem,
+  Paper,
   Select,
+  Slide,
   Snackbar,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
 import SearchIcon from "@mui/icons-material/Search";
-import VisibilityIcon from "@mui/icons-material/Visibility";
 import {
   addAccount,
   deleteAccount,
@@ -31,26 +25,31 @@ import {
   updateAccount,
 } from "../../api/admin/accountAPI";
 import {
+  addStudent,
   deleteStudent,
   fetchStudents,
   updateStudent,
 } from "../../api/admin/studentAPI";
+import AccountCard from "../../components/admin/Account/AccountCard";
 import AccountDelete from "../../components/admin/Account/AccountDelete";
 import AccountForm from "../../components/admin/Account/AccountForm";
-import AccountInfo from "../../components/admin/Account/AccountInfo";
+import StudentCard from "../../components/admin/Student/StudentCard";
+import StudentDelete from "../../components/admin/Student/StudentDelete";
 import StudentForm from "../../components/admin/Student/StudentForm";
-import PeopleCardList from "../../components/common/PeopleCardList";
 
 const ACCOUNT_FILTERS = [
   { value: "all", label: "All students and officers" },
   { value: "officer", label: "Officers only" },
   { value: "student", label: "Students only" },
 ];
+
+function SlideTransition(props) {
+  return <Slide {...props} direction="up" />;
+}
+
 export default function Students() {
   const [accounts, setAccounts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [snackbarMessage, setSnackbarMessage] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSection, setSelectedSection] = useState("All");
   const [selectedType, setSelectedType] = useState("all");
@@ -58,13 +57,17 @@ export default function Students() {
   const [studentFormOpen, setStudentFormOpen] = useState(false);
   const [selectedOfficer, setSelectedOfficer] = useState(null);
   const [officerFormOpen, setOfficerFormOpen] = useState(false);
-  const [officerInfoOpen, setOfficerInfoOpen] = useState(false);
   const [officerDeleteOpen, setOfficerDeleteOpen] = useState(false);
   const [studentDeleteTarget, setStudentDeleteTarget] = useState(null);
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] = useState("success");
+
   const isSuperAdmin =
     localStorage.getItem("admin_id") === "1" &&
     localStorage.getItem("admin_position") === "Super Admin";
-  const isCollegeHead = localStorage.getItem("admin_position") === "College Head";
+  const isCollegeHead =
+    localStorage.getItem("admin_position") === "College Head";
   const canEditStudentDetails =
     isSuperAdmin ||
     isCollegeHead ||
@@ -72,6 +75,28 @@ export default function Students() {
       localStorage.getItem("admin_can_edit_students") === "true");
   const canDeleteStudentRecords = isSuperAdmin || isCollegeHead;
   const canCreateStudentRecords = isSuperAdmin || isCollegeHead;
+
+  const showSnackbar = useCallback((message, severity = "success") => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  }, []);
+
+  const closeSnackbar = (_event, reason) => {
+    if (reason === "clickaway") return;
+    setSnackbarOpen(false);
+  };
+
+  const getSeverityColor = (severity) => {
+    switch (severity) {
+      case "success":
+        return "success.light";
+      case "error":
+        return "error.light";
+      default:
+        return "primary.light";
+    }
+  };
 
   const sectionOptions = useMemo(
     () => [
@@ -91,7 +116,7 @@ export default function Students() {
       const matchesSection =
         selectedSection === "All" || account.section === selectedSection;
       const searchable =
-        `${account.first_name} ${account.last_name} ${account.student_number} ${account.email || ""} ${account.position} ${account.course} ${account.section} ${account.college}`.toLowerCase();
+        `${account.first_name} ${account.last_name} ${account.student_number} ${account.email || ""} ${account.position} ${account.room_name || ""} ${account.course} ${account.section} ${account.college}`.toLowerCase();
       return (
         matchesType &&
         matchesSection &&
@@ -100,9 +125,18 @@ export default function Students() {
     });
   }, [accounts, searchTerm, selectedSection, selectedType]);
 
+  const filteredOfficers = useMemo(
+    () => filteredAccounts.filter((account) => account.is_officer),
+    [filteredAccounts],
+  );
+
+  const filteredStudents = useMemo(
+    () => filteredAccounts.filter((account) => !account.is_officer),
+    [filteredAccounts],
+  );
+
   const loadAccounts = useCallback(async () => {
     setLoading(true);
-    setErrorMessage("");
     try {
       const [students, officers] = await Promise.all([
         fetchStudents(),
@@ -123,31 +157,39 @@ export default function Students() {
         ),
       );
     } catch (error) {
-      setErrorMessage(error.message || "Unable to load students and officers.");
+      showSnackbar(
+        error.message || "Unable to load students and officers.",
+        "error",
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showSnackbar]);
 
   useEffect(() => {
     void loadAccounts();
   }, [loadAccounts]);
 
   const handleStudentSubmit = async (formData) => {
-    await updateStudent(selectedStudent.student_id, formData);
+    if (selectedStudent) {
+      await updateStudent(selectedStudent.student_id, formData);
+      showSnackbar("Student account updated.", "success");
+    } else {
+      await addStudent(formData);
+      showSnackbar("Student account created.", "success");
+    }
     setStudentFormOpen(false);
     setSelectedStudent(null);
-    setSnackbarMessage("Student account updated.");
     await loadAccounts();
   };
 
   const handleOfficerSubmit = async (formData) => {
     if (selectedOfficer) {
       await updateAccount(selectedOfficer.officer_id, formData);
-      setSnackbarMessage("Officer account updated.");
+      showSnackbar("Officer account updated.", "success");
     } else {
       await addAccount(formData);
-      setSnackbarMessage("Officer account created.");
+      showSnackbar("Officer account created.", "success");
     }
     setOfficerFormOpen(false);
     setSelectedOfficer(null);
@@ -159,27 +201,39 @@ export default function Students() {
       await deleteAccount(id);
       setOfficerDeleteOpen(false);
       setSelectedOfficer(null);
-      setSnackbarMessage("Officer account deleted.");
+      showSnackbar("Officer account deleted.", "success");
       await loadAccounts();
     } catch (error) {
-      setErrorMessage(error.message || "Unable to delete officer account.");
+      showSnackbar(
+        error.message || "Unable to delete officer account.",
+        "error",
+      );
     }
   };
 
-  const handleDeleteStudent = async () => {
-    if (!studentDeleteTarget) return;
+  const handleDeleteStudent = async (id) => {
+    const targetId = id || studentDeleteTarget?.student_id;
+    if (!targetId) return;
     try {
-      await deleteStudent(studentDeleteTarget.student_id);
+      await deleteStudent(targetId);
       setStudentDeleteTarget(null);
-      setSnackbarMessage("Student account deleted.");
+      showSnackbar("Student account deleted.", "success");
       await loadAccounts();
     } catch (error) {
-      setErrorMessage(error.message || "Unable to delete student account.");
+      showSnackbar(
+        error.message || "Unable to delete student account.",
+        "error",
+      );
     }
   };
+
+  const showOfficersSection =
+    selectedType !== "student" && filteredOfficers.length > 0;
+  const showStudentsSection =
+    selectedType !== "officer" && filteredStudents.length > 0;
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>Students</title>
       </Helmet>
@@ -194,38 +248,53 @@ export default function Students() {
           mb: 2,
         }}
       >
-        <Typography
-          variant="h4"
-          sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 } }}
-        >
-          Students
-        </Typography>
-        {canCreateStudentRecords && (
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => {
-              setSelectedOfficer(null);
-              setOfficerFormOpen(true);
+        <Box>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
             }}
           >
-            Add Officer
-          </Button>
+            Student Management
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Manage student accounts
+          </Typography>
+        </Box>
+        {canCreateStudentRecords && (
+          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => {
+                setSelectedStudent(null);
+                setStudentFormOpen(true);
+              }}
+            >
+              Add Student
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={() => {
+                setSelectedOfficer(null);
+                setOfficerFormOpen(true);
+              }}
+            >
+              Add Officer
+            </Button>
+          </Box>
         )}
       </Box>
-
-      {errorMessage && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage("")}>
-          {errorMessage}
-        </Alert>
-      )}
 
       {!loading && (
         <Box
           sx={{
             display: "flex",
             gap: 2,
-            mb: 2,
+            mb: 2.5,
             flexDirection: { xs: "column", md: "row" },
             alignItems: { xs: "stretch", md: "center" },
           }}
@@ -276,86 +345,74 @@ export default function Students() {
         </Box>
       )}
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 6 }}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        <PeopleCardList
-          items={filteredAccounts}
-          rowKey={(account) =>
-            `${account.is_officer ? "officer" : "student"}-${account.student_id}`
-          }
-          emptyMessage="No accounts found for this filter."
-          columns={[
-            { label: "Account Type", render: (account) => account.is_officer ? "Officer" : "Student" },
-            { label: "Student Number", key: "student_number" },
-            { label: "Email", key: "email" },
-            { label: "Position", key: "position" },
-            { label: "Room", render: (account) => account.room_name || "—" },
-            { label: "College", key: "college" },
-            { label: "Course", key: "course" },
-            { label: "Year", key: "year" },
-            { label: "Section", key: "section" },
-            { label: "First Name", key: "first_name" },
-            { label: "Last Name", key: "last_name" },
-          ]}
-          renderActions={(account) => (
-            <>
-              {account.is_officer && (
-                <Tooltip title="View officer">
-                  <IconButton
-                    size="small"
-                    onClick={() => {
-                      setSelectedOfficer(account);
-                      setOfficerInfoOpen(true);
-                    }}
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress />
+          </Box>
+        ) : !showOfficersSection && !showStudentsSection ? (
+          <Box sx={{ textAlign: "center", py: 6 }}>
+            <Typography color="text.secondary">
+              No accounts found for this filter.
+            </Typography>
+          </Box>
+        ) : (
+          <Box>
+            {showOfficersSection && (
+              <Box>
+                {selectedType === "all" && (
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 1.5 }}
                   >
-                    <VisibilityIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-              {canEditStudentDetails && (
-                <Tooltip title="Edit student details">
-                  <IconButton
-                    size="small"
-                    color="primary"
-                    onClick={() => {
-                      if (account.is_officer) {
-                        setSelectedOfficer(account);
-                        setOfficerFormOpen(true);
-                      } else {
-                        setSelectedStudent(account);
-                        setStudentFormOpen(true);
-                      }
-                    }}
+                    Officers ({filteredOfficers.length})
+                  </Typography>
+                )}
+                <AccountCard
+                  accounts={filteredOfficers}
+                  canEdit={canEditStudentDetails}
+                  canDelete={canDeleteStudentRecords}
+                  onEdit={(account) => {
+                    setSelectedOfficer(account);
+                    setOfficerFormOpen(true);
+                  }}
+                  onDelete={(account) => {
+                    setSelectedOfficer(account);
+                    setOfficerDeleteOpen(true);
+                  }}
+                />
+              </Box>
+            )}
+
+            {showOfficersSection && showStudentsSection && (
+              <Divider sx={{ my: 3 }} />
+            )}
+
+            {showStudentsSection && (
+              <Box>
+                {selectedType === "all" && (
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 1.5 }}
                   >
-                    <EditIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-              {canDeleteStudentRecords && (
-                <Tooltip title="Delete student">
-                  <IconButton
-                    size="small"
-                    color="error"
-                    onClick={() => {
-                      if (account.is_officer) {
-                        setSelectedOfficer(account);
-                        setOfficerDeleteOpen(true);
-                      } else {
-                        setStudentDeleteTarget(account);
-                      }
-                    }}
-                  >
-                    <DeleteIcon fontSize="small" />
-                  </IconButton>
-                </Tooltip>
-              )}
-            </>
-          )}
-        />
-      )}
+                    Students ({filteredStudents.length})
+                  </Typography>
+                )}
+                <StudentCard
+                  students={filteredStudents}
+                  canEdit={canEditStudentDetails}
+                  canDelete={canDeleteStudentRecords}
+                  onEdit={(student) => {
+                    setSelectedStudent(student);
+                    setStudentFormOpen(true);
+                  }}
+                  onDelete={(student) => setStudentDeleteTarget(student)}
+                />
+              </Box>
+            )}
+          </Box>
+        )}
+      </Paper>
 
       <StudentForm
         open={studentFormOpen}
@@ -375,11 +432,6 @@ export default function Students() {
         selectedAccount={selectedOfficer}
         onSubmit={handleOfficerSubmit}
       />
-      <AccountInfo
-        open={officerInfoOpen}
-        handleClose={() => setOfficerInfoOpen(false)}
-        selectedAccount={selectedOfficer}
-      />
       <AccountDelete
         open={officerDeleteOpen}
         handleClose={() => {
@@ -389,30 +441,37 @@ export default function Students() {
         selectedAccount={selectedOfficer}
         onDelete={handleDeleteOfficer}
       />
-      <Dialog
+      <StudentDelete
         open={Boolean(studentDeleteTarget)}
-        onClose={() => setStudentDeleteTarget(null)}
-      >
-        <DialogTitle>Delete Student Account</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Delete {studentDeleteTarget?.first_name} {studentDeleteTarget?.last_name}'s
-            student account? This cannot be undone.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setStudentDeleteTarget(null)}>Cancel</Button>
-          <Button color="error" onClick={handleDeleteStudent}>
-            Delete
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Snackbar
-        open={Boolean(snackbarMessage)}
-        autoHideDuration={3500}
-        onClose={() => setSnackbarMessage("")}
-        message={snackbarMessage}
+        handleClose={() => setStudentDeleteTarget(null)}
+        selectedStudent={studentDeleteTarget}
+        onDelete={handleDeleteStudent}
       />
+
+      {/* Snackbar Notification */}
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={3000}
+        onClose={closeSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        TransitionComponent={SlideTransition}
+      >
+        <Alert
+          onClose={closeSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
+          sx={{
+            width: "100%",
+            backgroundColor: getSeverityColor(snackbarSeverity),
+            color: "#fff",
+            "& .MuiAlert-icon": {
+              color: "#fff",
+            },
+          }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

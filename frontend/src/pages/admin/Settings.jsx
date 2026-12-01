@@ -66,11 +66,17 @@ export default function Settings() {
     event.preventDefault();
     if (saving) return;
     if (password && password.length < 8) {
-      setFeedback({ severity: "error", message: "New password must be at least 8 characters." });
+      setFeedback({
+        severity: "error",
+        message: "New password must be at least 8 characters.",
+      });
       return;
     }
     if (password !== confirmPassword) {
-      setFeedback({ severity: "error", message: "New passwords do not match." });
+      setFeedback({
+        severity: "error",
+        message: "New passwords do not match.",
+      });
       return;
     }
     setSaving(true);
@@ -88,7 +94,10 @@ export default function Settings() {
       setCurrentPassword("");
       setPassword("");
       setConfirmPassword("");
-      setFeedback({ severity: "success", message: result.message || "Personal settings updated." });
+      setFeedback({
+        severity: "success",
+        message: result.message || "Personal settings updated.",
+      });
     } catch (error) {
       setFeedback({ severity: "error", message: error.message });
     } finally {
@@ -98,43 +107,49 @@ export default function Settings() {
 
   return (
     <Box
-      sx={{
-        p: { xs: 2, md: 3 },
-        width: "100%",
-        maxWidth: 1200,
-        mx: "auto",
-        minHeight: { md: "calc(100vh - 112px)" },
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: { md: "center" },
-      }}
+      sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1440, mx: "auto", width: "100%" }}
     >
       <Helmet titleTemplate="%s - GovBoard">
         <title>Personal Settings</title>
       </Helmet>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        alignItems={{ xs: "stretch", sm: "center" }}
-        justifyContent="space-between"
-        spacing={1.5}
-        sx={{ mb: 0.5 }}
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", sm: "center" },
+          flexDirection: { xs: "column", sm: "row" },
+          gap: 2,
+          mb: 2,
+        }}
       >
-        <Typography variant="h4" sx={{ fontWeight: "bold" }}>
-          Personal settings
-        </Typography>
-        {isSuperAdmin && (
-          <Button
-            variant="outlined"
-            onClick={() => navigate("/admin/system-settings")}
-            sx={{ minHeight: 44, alignSelf: { xs: "flex-start", sm: "center" } }}
+        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
           >
-            System settings
-          </Button>
-        )}
-      </Stack>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Update your own admin profile and password.
-      </Typography>
+            Personal settings
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Update your own admin profile and password.
+          </Typography>
+        </Box>
+        {isSuperAdmin && (
+            <Button
+              variant="outlined"
+              onClick={() => navigate("/admin/system-settings")}
+              sx={{
+                minHeight: 44,
+                alignSelf: { xs: "flex-start", sm: "center" },
+              }}
+            >
+              System settings
+            </Button>
+          )}
+      </Box>
 
       {loading ? (
         <Box sx={{ display: "grid", placeItems: "center", py: 6 }}>
@@ -143,7 +158,12 @@ export default function Settings() {
       ) : (
         <Card variant="outlined" sx={{ borderRadius: 3 }}>
           <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
-            <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2.5 }}>
+            <Stack
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ mb: 2.5 }}
+            >
               <PersonOutlineIcon color="primary" />
               <Typography variant="h6">Account details</Typography>
             </Stack>

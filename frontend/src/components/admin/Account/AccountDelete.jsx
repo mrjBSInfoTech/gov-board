@@ -17,8 +17,9 @@ const Transition = React.forwardRef(function Transition(props, ref) {
 
 function AccountDelete({ open, handleClose, selectedAccount, onDelete }) {
   const handleConfirm = () => {
-    if (selectedAccount?.officer_id) {
-      onDelete(selectedAccount.officer_id);
+    const officerId = selectedAccount?.officer_id ?? selectedAccount?.student_id;
+    if (officerId) {
+      onDelete(officerId);
     }
   };
 
@@ -28,7 +29,7 @@ function AccountDelete({ open, handleClose, selectedAccount, onDelete }) {
       onClose={handleClose}
       TransitionComponent={Transition}
       keepMounted
-      PaperProps={{ sx: { minWidth: "380px", borderRadius: 3 } }}
+      PaperProps={{ sx: { width: "100%", maxWidth: 420, borderRadius: 3 } }}
     >
       <DialogTitle sx={{ fontWeight: "bold", display: "flex", alignItems: "center", gap: 1 }}>
         <WarningAmberIcon color="error" />

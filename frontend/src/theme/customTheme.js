@@ -55,9 +55,11 @@ export const lightTheme = createTheme({
       styleOverrides: {
         html: {
           backgroundColor: "#f5f5f5",
+          colorScheme: "light",
         },
         body: {
           backgroundColor: "#f5f5f5",
+          colorScheme: "light",
         },
       },
     },
@@ -202,8 +204,8 @@ export const adminLightTheme = createTheme(lightTheme, {
   components: {
     MuiCssBaseline: {
       styleOverrides: {
-        html: { backgroundColor: "#f4f7f8" },
-        body: { backgroundColor: "#f4f7f8" },
+        html: { backgroundColor: "#f4f7f8", colorScheme: "light" },
+        body: { backgroundColor: "#f4f7f8", colorScheme: "light" },
       },
     },
     MuiButton: {

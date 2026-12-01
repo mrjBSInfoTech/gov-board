@@ -190,18 +190,22 @@ export default function FundPage({ roomId: selectedRoomId, readOnly = false }) {
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
-        alignItems={{ xs: "flex-start", sm: "center" }}
+        alignItems={{ xs: "stretch", sm: "center" }}
         spacing={2}
-        sx={{ mb: 3 }}
+        sx={{ mb: 2 }}
       >
-        <Box>
+        <Box sx={{ mb: { xs: 0.5, sm: 0 } }}>
           <Typography
             variant="h4"
-            sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 }, mb: 1 }}
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
           >
             Funds
           </Typography>
-          <Typography color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             {room
               ? "Review budget collections and keep a room-wide record of member payments."
               : "Join a room to review member contributions."}
@@ -211,7 +215,13 @@ export default function FundPage({ roomId: selectedRoomId, readOnly = false }) {
           <Button
             variant="contained"
             onClick={() => setReviewOpen(true)}
-            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" }, textTransform: "none", fontWeight: 800 }}
+            sx={{
+              minHeight: 44,
+              width: { xs: "100%", sm: "auto" },
+              borderRadius: 2,
+              textTransform: "none",
+              fontWeight: 700,
+            }}
           >
             Verify contributions ({contributions.filter((item) => item.review_status === "Pending").length})
           </Button>

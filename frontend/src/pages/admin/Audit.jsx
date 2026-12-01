@@ -65,7 +65,9 @@ const formatAuditRole = (data) => {
       if (!trimmed) return "";
       return trimmed
         .split(" ")
-        .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+        .map(
+          (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase(),
+        )
         .join(" ");
     })
     .filter(Boolean);
@@ -86,7 +88,9 @@ const getReportRows = (logs) =>
     String(log.status ?? "")
       .charAt(0)
       .toUpperCase() +
-      String(log.status ?? "").slice(1).toLowerCase(),
+      String(log.status ?? "")
+        .slice(1)
+        .toLowerCase(),
     formatAuditInformation(log),
   ]);
 
@@ -262,15 +266,21 @@ export default function Audit() {
       <Helmet titleTemplate="%s - GovBoard">
         <title>Audit</title>
       </Helmet>
-      <Stack spacing={0.75} sx={{ mb: 3 }}>
-        <Typography variant="overline" color="primary" sx={{ fontWeight: 700 }}>
-          Oversight
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+        <Typography
+          variant="h4"
+          sx={{
+            fontWeight: 800,
+            fontSize: { xs: "1.5rem", sm: "2rem" },
+            mb: 0.75,
+          }}
+        >
+          Oversight Audit Log
         </Typography>
-        <Typography variant="h4">Audit trail</Typography>
-        <Typography color="text.secondary">
-          Review administrative activity and account changes from one place.
+        <Typography variant="body1" color="text.secondary">
+          View and export a record of administrative actions
         </Typography>
-      </Stack>
+      </Box>
 
       {!loading && !error && auditLogs.length === 0 && (
         <Paper
@@ -494,7 +504,7 @@ export default function Audit() {
               <HistoryIcon sx={{ fontSize: 38, color: "primary.main" }} />
               <Typography variant="h6">Could not fetch data</Typography>
               <Typography color="text.secondary" maxWidth={420}>
-                Please check your internet connection or try again later. 
+                Please check your internet connection or try again later.
               </Typography>
             </Stack>
           </Paper>

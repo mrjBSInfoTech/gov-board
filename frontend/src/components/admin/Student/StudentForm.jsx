@@ -1,14 +1,24 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Button,
+  CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  IconButton,
+  InputAdornment,
+  Slide,
   Stack,
   TextField,
 } from "@mui/material";
+import VisibilityIcon from "@mui/icons-material/Visibility";
+import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const emptyForm = {
   first_name: "",
@@ -31,9 +41,17 @@ export default function StudentForm({
   selectedStudent,
   onSubmit,
 }) {
+  const isEdit = Boolean(selectedStudent);
+  const adminCollege = localStorage.getItem("admin_college") || "";
+  const isSuperAdmin =
+    localStorage.getItem("admin_id") === "1" &&
+    localStorage.getItem("admin_position") === "Super Admin";
+
   const [formData, setFormData] = useState(emptyForm);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -51,10 +69,12 @@ export default function StudentForm({
             password: "",
             confirmPassword: "",
           }
-        : emptyForm,
+        : { ...emptyForm, college: adminCollege },
     );
     setError("");
-  }, [open, selectedStudent]);
+    setShowPassword(false);
+    setShowConfirm(false);
+  }, [adminCollege, open, selectedStudent]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -79,6 +99,10 @@ export default function StudentForm({
       setError("Please fill all the required fields.");
       return;
     }
+    if (!isEdit && !values.password) {
+      setError("Password is required when creating a student account.");
+      return;
+    }
     if (values.password || values.confirmPassword) {
       if (values.password.length < 6) {
         setError("Password must be at least 6 characters.");
@@ -94,12 +118,15 @@ export default function StudentForm({
     try {
       const payload = { ...values };
       delete payload.confirmPassword;
+      if (!payload.password) delete payload.password;
       await onSubmit(payload);
     } catch (submitError) {
       setError(
         submitError.response?.data?.message ||
           submitError.message ||
-          "Unable to update student account.",
+          (isEdit
+            ? "Unable to update student account."
+            : "Unable to create student account."),
       );
     } finally {
       setLoading(false);
@@ -107,9 +134,19 @@ export default function StudentForm({
   };
 
   return (
-    <Dialog open={open} onClose={loading ? undefined : handleClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={loading ? undefined : handleClose}
+      TransitionComponent={Transition}
+      keepMounted
+      fullWidth
+      maxWidth="sm"
+      PaperProps={{ sx: { borderRadius: 3 } }}
+    >
       <form onSubmit={handleSubmit}>
-        <DialogTitle>Edit Student Account</DialogTitle>
+        <DialogTitle sx={{ fontWeight: "bold" }}>
+          {isEdit ? "Edit Student Account" : "Create Student Account"}
+        </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
             {error && <Alert severity="error">{error}</Alert>}
@@ -155,7 +192,7 @@ export default function StudentForm({
               name="college"
               value={formData.college}
               onChange={handleChange}
-              disabled={loading}
+              disabled={loading || !isSuperAdmin}
               required
             />
             <TextField
@@ -187,30 +224,77 @@ export default function StudentForm({
               />
             </Stack>
             <TextField
-              label="New Password (optional)"
+              label={isEdit ? "New Password (optional)" : "Password"}
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               value={formData.password}
               onChange={handleChange}
               disabled={loading}
-              helperText="Leave blank to keep the current password."
+              required={!isEdit}
+              helperText={
+                isEdit
+                  ? "Leave blank to keep the current password."
+                  : "Minimum 6 characters."
+              }
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      edge="end"
+                      size="small"
+                    >
+                      {showPassword ? (
+                        <VisibilityOffIcon fontSize="small" />
+                      ) : (
+                        <VisibilityIcon fontSize="small" />
+                      )}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
             />
             <TextField
-              label="Confirm New Password"
+              label={isEdit ? "Confirm New Password" : "Confirm Password"}
               name="confirmPassword"
-              type="password"
+              type={showConfirm ? "text" : "password"}
               value={formData.confirmPassword}
               onChange={handleChange}
               disabled={loading}
+              required={!isEdit}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      onClick={() => setShowConfirm((prev) => !prev)}
+                      edge="end"
+                      size="small"
+                    >
+                      {showConfirm ? (
+                        <VisibilityOffIcon fontSize="small" />
+                      ) : (
+                        <VisibilityIcon fontSize="small" />
+                      )}
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              }}
             />
           </Stack>
         </DialogContent>
-        <DialogActions>
-          <Button onClick={handleClose} disabled={loading}>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleClose} color="inherit" disabled={loading}>
             Cancel
           </Button>
-          <Button type="submit" variant="contained" disabled={loading}>
-            Save
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={loading}
+            startIcon={
+              loading ? <CircularProgress size={18} color="inherit" /> : null
+            }
+          >
+            {isEdit ? "Save" : "Create Student"}
           </Button>
         </DialogActions>
       </form>

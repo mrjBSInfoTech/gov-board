@@ -39,11 +39,18 @@ export default function GovernanceReports({ roomId }) {
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Stack spacing={2} sx={{ maxWidth: 760 }}>
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
+        <Box sx={{ mb: { xs: 0.5, sm: 1 } }}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
+          >
             Governance reports
           </Typography>
-          <Typography color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             Download one room-scoped CSV with all Governance sections, or download
             a section-specific report from its page.
           </Typography>

@@ -166,18 +166,22 @@ export default function BudgetPage({ roomId: selectedRoomId, readOnly = false })
       <Stack
         direction={{ xs: "column", sm: "row" }}
         justifyContent="space-between"
-        alignItems={{ xs: "flex-start", sm: "center" }}
+        alignItems={{ xs: "stretch", sm: "center" }}
         spacing={2}
-        sx={{ mb: 3 }}
+        sx={{ mb: 2 }}
       >
-        <Box>
+        <Box sx={{ mb: { xs: 0.5, sm: 0 } }}>
           <Typography
             variant="h4"
-            sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 }, mb: 1 }}
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
           >
             Budget
           </Typography>
-          <Typography color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             Plan what your room needs and follow member contributions as they come in.
           </Typography>
         </Box>
@@ -188,10 +192,11 @@ export default function BudgetPage({ roomId: selectedRoomId, readOnly = false })
             onClick={openAdd}
             sx={{
               width: { xs: "100%", sm: 150 },
-              height: 44,
+              minHeight: 44,
               minWidth: { xs: 45, sm: 50 },
-              fontSize: { xs: 12, sm: 16 },
-              padding: 0,
+              borderRadius: 2,
+              textTransform: "none",
+              fontWeight: 700,
             }}
           >
             Add Budget Plan

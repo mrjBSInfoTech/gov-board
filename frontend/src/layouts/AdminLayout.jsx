@@ -16,8 +16,8 @@ import DialogActions from "@mui/material/DialogActions";
 import Slide from "@mui/material/Slide";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { Stack, Avatar, Typography, IconButton } from "@mui/material";
-import { ThemeProvider, CssBaseline, useMediaQuery } from "@mui/material";
-import { adminLightTheme, adminDarkTheme } from "../theme/customTheme";
+import { ThemeProvider, CssBaseline } from "@mui/material";
+import { adminLightTheme } from "../theme/customTheme";
 import Nexus from "../assets/react.svg";
 import { clearAuthData } from "../../utils/auth";
 import { recordAdminLogout } from "../api/admin/auditLogAPI";
@@ -365,8 +365,7 @@ export default function AdminLayout() {
     </Box>
   );
 
-  const prefersDarkMode = useMediaQuery("(prefers-color-scheme: dark)");
-  const theme = prefersDarkMode ? adminDarkTheme : adminLightTheme;
+  const theme = adminLightTheme;
 
   return (
     <ThemeProvider theme={theme}>

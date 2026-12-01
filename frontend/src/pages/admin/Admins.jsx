@@ -5,24 +5,18 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
-  FormControlLabel,
-  IconButton,
   InputAdornment,
-  Switch,
+  Paper,
+  Slide,
+  Snackbar,
   TextField,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteIcon from "@mui/icons-material/Delete";
-import EditIcon from "@mui/icons-material/Edit";
 import SearchIcon from "@mui/icons-material/Search";
-import PeopleCardList from "../../components/common/PeopleCardList";
-import AdminForm from "../../components/admin/Account/AdminForm";
+import AdminCard from "../../components/admin/Admin/AdminCard";
+import AdminDelete from "../../components/admin/Admin/AdminDelete";
+import AdminForm from "../../components/admin/Admin/AdminForm";
 import {
   addAdminAccount,
   deleteAdminAccount,
@@ -31,32 +25,60 @@ import {
   updateGovernorStudentEditPermission,
 } from "../../api/admin/accountAPI";
 
+function SlideTransition(props) {
+  return <Slide {...props} direction="up" />;
+}
+
 export default function Admins() {
   const [admins, setAdmins] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState("");
-  const [notice, setNotice] = useState("");
   const [selectedAdmin, setSelectedAdmin] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [pendingPermissionIds, setPendingPermissionIds] = useState([]);
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] = useState("success");
+
   const isSuperAdmin =
     localStorage.getItem("admin_id") === "1" &&
     localStorage.getItem("admin_position") === "Super Admin";
-  const isCollegeHead = localStorage.getItem("admin_position") === "College Head";
+  const isCollegeHead =
+    localStorage.getItem("admin_position") === "College Head";
+
+  const showSnackbar = useCallback((message, severity = "success") => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  }, []);
+
+  const closeSnackbar = (event, reason) => {
+    if (reason === "clickaway") return;
+    setSnackbarOpen(false);
+  };
+
+  const getSeverityColor = (severity) => {
+    switch (severity) {
+      case "success":
+        return "success.light";
+      case "error":
+        return "error.light";
+      default:
+        return "primary.light";
+    }
+  };
 
   const loadAdmins = useCallback(async () => {
     setLoading(true);
-    setErrorMessage("");
     try {
       setAdmins(await fetchAdminAccounts());
     } catch (error) {
-      setErrorMessage(error.message || "Unable to load admins.");
+      showSnackbar(error.message || "Unable to load admins.", "error");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showSnackbar]);
 
   useEffect(() => {
     void loadAdmins();
@@ -74,10 +96,10 @@ export default function Admins() {
   const handleSaveAdmin = async (formData) => {
     if (selectedAdmin) {
       await updateAdminAccount(selectedAdmin.admin_id, formData);
-      setNotice("Admin account updated.");
+      showSnackbar("Admin account updated.", "success");
     } else {
       await addAdminAccount(formData);
-      setNotice("Admin account created.");
+      showSnackbar("Admin account created.", "success");
     }
     setFormOpen(false);
     setSelectedAdmin(null);
@@ -86,7 +108,6 @@ export default function Admins() {
 
   const handleToggleGovernorPermission = async (admin, enabled) => {
     setPendingPermissionIds((current) => [...current, admin.admin_id]);
-    setErrorMessage("");
     try {
       await updateGovernorStudentEditPermission(admin.admin_id, enabled);
       setAdmins((current) =>
@@ -96,13 +117,17 @@ export default function Admins() {
             : item,
         ),
       );
-      setNotice(
+      showSnackbar(
         enabled
           ? "Governor can now edit student details."
           : "Governor student-edit permission revoked.",
+        "success",
       );
     } catch (error) {
-      setErrorMessage(error.message || "Unable to update Governor permission.");
+      showSnackbar(
+        error.message || "Unable to update Governor permission.",
+        "error",
+      );
     } finally {
       setPendingPermissionIds((current) =>
         current.filter((id) => id !== admin.admin_id),
@@ -110,23 +135,24 @@ export default function Admins() {
     }
   };
 
-  const handleDeleteAdmin = async () => {
-    if (!deleteTarget) return;
+  const handleDeleteAdmin = async (adminId) => {
+    if (!adminId) return;
     try {
-      await deleteAdminAccount(deleteTarget.admin_id);
+      await deleteAdminAccount(adminId);
       setDeleteTarget(null);
-      setNotice("Admin account deleted.");
+      showSnackbar("Admin account deleted.", "success");
       await loadAdmins();
     } catch (error) {
-      setErrorMessage(error.message || "Unable to delete admin account.");
+      showSnackbar(error.message || "Unable to delete admin account.", "error");
     }
   };
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>Admins</title>
       </Helmet>
+
       <Box
         sx={{
           display: "flex",
@@ -137,12 +163,17 @@ export default function Admins() {
           mb: 2,
         }}
       >
-        <Typography
-          variant="h4"
-          sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 } }}
-        >
-          Admins
-        </Typography>
+        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+          <Typography
+            variant="h4"
+            sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2rem" }, mb: 0.75 }}
+          >
+            Admin Management
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Admin accounts are responsible for managing student records and overseeing the system.
+          </Typography>
+        </Box>
         {isSuperAdmin && (
           <Button
             variant="contained"
@@ -165,17 +196,6 @@ export default function Admins() {
             : "View admins assigned to your college."}
       </Typography>
 
-      {errorMessage && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage("")}>
-          {errorMessage}
-        </Alert>
-      )}
-      {notice && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice("")}>
-          {notice}
-        </Alert>
-      )}
-
       {!loading && (
         <TextField
           fullWidth
@@ -183,7 +203,7 @@ export default function Admins() {
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
           placeholder="Search admins by name, username, position, or college"
-          sx={{ maxWidth: { sm: 480 }, mb: 2 }}
+          sx={{ maxWidth: { sm: 480 }, mb: 2.5 }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
@@ -194,91 +214,30 @@ export default function Admins() {
         />
       )}
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", mt: 6 }}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        <PeopleCardList
-          items={filteredAdmins}
-          rowKey={(admin) => admin.admin_id}
-          emptyMessage="No admins found."
-          columns={[
-            { label: "Username", key: "username" },
-            { label: "Position", key: "position" },
-            { label: "College", key: "college" },
-            { label: "First Name", key: "first_name" },
-            { label: "Last Name", key: "last_name" },
-            {
-              label: "Governor student edits",
-              render: (admin) =>
-                admin.position === "Governor" ? (
-                  <FormControlLabel
-                    label={admin.can_edit_students ? "Allowed" : "Not allowed"}
-                    control={
-                      <Switch
-                        checked={Boolean(admin.can_edit_students)}
-                        onChange={(event) =>
-                          handleToggleGovernorPermission(
-                            admin,
-                            event.target.checked,
-                          )
-                        }
-                        disabled={
-                          pendingPermissionIds.includes(admin.admin_id) ||
-                          !(isSuperAdmin || isCollegeHead)
-                        }
-                        inputProps={{
-                          "aria-label": `Allow ${admin.first_name} ${admin.last_name} to edit student details`,
-                        }}
-                      />
-                    }
-                  />
-                ) : (
-                  "—"
-                ),
-            },
-            {
-              label: "Date Created",
-              render: (admin) =>
-                admin.date_created
-                  ? new Date(admin.date_created).toLocaleDateString()
-                  : "—",
-            },
-          ]}
-          renderActions={
-            isSuperAdmin
-              ? (admin) => (
-                  <>
-                    <Tooltip title="Edit admin">
-                      <IconButton
-                        size="small"
-                        color="primary"
-                        onClick={() => {
-                          setSelectedAdmin(admin);
-                          setFormOpen(true);
-                        }}
-                      >
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    {Number(admin.admin_id) !== 1 && (
-                      <Tooltip title="Delete admin">
-                        <IconButton
-                          size="small"
-                          color="error"
-                          onClick={() => setDeleteTarget(admin)}
-                        >
-                          <DeleteIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </>
-                )
-              : undefined
-          }
-        />
-      )}
+      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+        {loading ? (
+          <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
+            <CircularProgress />
+          </Box>
+        ) : filteredAdmins.length === 0 ? (
+          <Box sx={{ textAlign: "center", py: 6 }}>
+            <Typography color="text.secondary">No admins found.</Typography>
+          </Box>
+        ) : (
+          <AdminCard
+            admins={filteredAdmins}
+            canEditOrDelete={isSuperAdmin}
+            canToggleGovernorPermission={isSuperAdmin || isCollegeHead}
+            pendingPermissionIds={pendingPermissionIds}
+            onToggleGovernorPermission={handleToggleGovernorPermission}
+            onEdit={(target) => {
+              setSelectedAdmin(target);
+              setFormOpen(true);
+            }}
+            onDelete={(target) => setDeleteTarget(target)}
+          />
+        )}
+      </Paper>
 
       <AdminForm
         open={formOpen}
@@ -289,22 +248,38 @@ export default function Admins() {
         selectedAdmin={selectedAdmin}
         onSubmit={handleSaveAdmin}
       />
-      <Dialog
+
+      <AdminDelete
         open={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        handleClose={() => setDeleteTarget(null)}
+        selectedAdmin={deleteTarget}
+        onDelete={handleDeleteAdmin}
+      />
+
+      {/* Snackbar Notification */}
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={3000}
+        onClose={closeSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        TransitionComponent={SlideTransition}
       >
-        <DialogTitle>Delete Admin Account</DialogTitle>
-        <DialogContent>
-          <Typography>
-            Delete the admin account for {deleteTarget?.first_name}{" "}
-            {deleteTarget?.last_name}? They will no longer be able to sign in.
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
-          <Button color="error" onClick={handleDeleteAdmin}>Delete</Button>
-        </DialogActions>
-      </Dialog>
+        <Alert
+          onClose={closeSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
+          sx={{
+            width: "100%",
+            backgroundColor: getSeverityColor(snackbarSeverity),
+            color: "#fff",
+            "& .MuiAlert-icon": {
+              color: "#fff",
+            },
+          }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

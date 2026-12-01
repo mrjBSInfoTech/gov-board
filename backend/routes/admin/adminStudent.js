@@ -9,6 +9,7 @@ import {
 } from "../../utils/shared/adminScope.js";
 import {
   canAssignStudentPosition,
+  canCreateStudentAccount,
   canDeleteStudent,
   canEditStudentDetails,
 } from "../../utils/shared/adminPermissions.js";
@@ -75,13 +76,7 @@ router.get("/", authenticateAdmin, (req, res) => {
   });
 });
 
-router.put("/:id", authenticateAdmin, async (req, res) => {
-  if (!canEditStudentDetails(req.user)) {
-    return res.status(403).json({
-      message: "You do not have permission to edit student details.",
-    });
-  }
-  const studentId = Number(req.params.id);
+const validateStudentPayload = (req, { requirePassword = false } = {}) => {
   const {
     first_name,
     last_name,
@@ -93,21 +88,21 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     section,
     password,
   } = req.body;
+
   const college = resolveAdminCollege(req, requestedCollege);
   const course = typeof requestedCourse === "string" ? requestedCourse.trim() : "";
   const { email, error: emailError } = normalizeStudentEmail(rawEmail);
+
   if (requestedCourse != null && typeof requestedCourse !== "string") {
-    return res.status(400).json({ message: "Course must be text." });
+    return { status: 400, message: "Course must be text." };
   }
   if (emailError) {
-    return res.status(400).json({ message: emailError });
+    return { status: 400, message: emailError };
   }
-
   if (!college && !req.user.is_super_admin) {
-    return res.status(403).json({ message: "You can only manage your college." });
+    return { status: 403, message: "You can only manage your college." };
   }
   if (
-    !studentId ||
     !first_name?.trim() ||
     !last_name?.trim() ||
     !student_number?.trim() ||
@@ -115,37 +110,156 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     !year?.trim() ||
     !section?.trim()
   ) {
-    return res
-      .status(400)
-      .json({ message: "Please fill all the required fields" });
+    return { status: 400, message: "Please fill all the required fields" };
   }
   if (course.length > 150) {
-    return res.status(400).json({ message: "Course must be 150 characters or fewer." });
+    return { status: 400, message: "Course must be 150 characters or fewer." };
+  }
+  if (requirePassword && !password) {
+    return { status: 400, message: "Password is required." };
+  }
+  if (password && password.length < 6) {
+    return { status: 400, message: "Password must be at least 6 characters." };
   }
 
-  try {
-    const connection = db.promise();
-    await connection.beginTransaction();
-    const batchId = await resolveBatchId(connection, year, section);
-    const values = [
-      first_name.trim(),
-      last_name.trim(),
-      student_number.trim(),
+  return {
+    data: {
+      firstName: first_name.trim(),
+      lastName: last_name.trim(),
+      studentNumber: student_number.trim(),
       email,
       college,
-      course || null,
+      course: course || null,
+      year: year.trim(),
+      section: section.trim(),
+      password: password || "",
+    },
+  };
+};
+
+router.post("/", authenticateAdmin, async (req, res) => {
+  if (!canCreateStudentAccount(req.user)) {
+    return res.status(403).json({
+      message: "Only the College Head or Super Admin can create student accounts.",
+    });
+  }
+
+  const parsed = validateStudentPayload(req, { requirePassword: true });
+  if (parsed.status) {
+    return res.status(parsed.status).json({ message: parsed.message });
+  }
+
+  const {
+    firstName,
+    lastName,
+    studentNumber,
+    email,
+    college,
+    course,
+    year,
+    section,
+    password,
+  } = parsed.data;
+
+  const connection = db.promise();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const batchId = await resolveBatchId(connection, year, section);
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const [result] = await connection.query(
+      `INSERT INTO student
+        (admin_id, student_number, email, position, college, course, batch_id, first_name, last_name, password, role, can_add, can_edit, can_delete, can_moderate, date_created)
+       VALUES (?, ?, ?, 'Student', ?, ?, ?, ?, ?, ?, NULL, 0, 0, 0, 0, NOW())`,
+      [
+        req.user.admin_id,
+        studentNumber,
+        email,
+        college,
+        course,
+        batchId,
+        firstName,
+        lastName,
+        hashedPassword,
+      ],
+    );
+
+    await connection.commit();
+    transactionStarted = false;
+    req.auditTargetId = result.insertId;
+    return res.status(201).json({
+      message: "Student account created successfully",
+      student_id: result.insertId,
+    });
+  } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Student creation rollback error:", rollbackError);
+      }
+    }
+    if (error.code === "ER_DUP_ENTRY") {
+      return res.status(409).json({
+        message: isDuplicateEmailError(error)
+          ? "Email address is already in use."
+          : "Student number already exists.",
+      });
+    }
+    console.error("DB error:", error);
+    return res.status(500).json({ message: "Database error" });
+  }
+});
+
+router.put("/:id", authenticateAdmin, async (req, res) => {
+  if (!canEditStudentDetails(req.user)) {
+    return res.status(403).json({
+      message: "You do not have permission to edit student details.",
+    });
+  }
+  const studentId = Number(req.params.id);
+  if (!studentId) {
+    return res.status(400).json({ message: "Please fill all the required fields" });
+  }
+
+  const parsed = validateStudentPayload(req, { requirePassword: false });
+  if (parsed.status) {
+    return res.status(parsed.status).json({ message: parsed.message });
+  }
+
+  const {
+    firstName,
+    lastName,
+    studentNumber,
+    email,
+    college,
+    course,
+    year,
+    section,
+    password,
+  } = parsed.data;
+
+  const connection = db.promise();
+  let transactionStarted = false;
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const batchId = await resolveBatchId(connection, year, section);
+    const values = [
+      firstName,
+      lastName,
+      studentNumber,
+      email,
+      college,
+      course,
       batchId,
     ];
     let updateSql =
       "UPDATE student SET first_name = ?, last_name = ?, student_number = ?, email = ?, college = ?, course = ?, batch_id = ?";
 
     if (password) {
-      if (password.length < 6) {
-        await connection.rollback();
-        return res
-          .status(400)
-          .json({ message: "Password must be at least 6 characters." });
-      }
       updateSql += ", password = ?";
       values.push(await bcrypt.hash(password, 10));
     }
@@ -159,12 +273,21 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
 
     if (result.affectedRows === 0) {
       await connection.rollback();
+      transactionStarted = false;
       return res.status(404).json({ message: "Student not found" });
     }
 
     await connection.commit();
+    transactionStarted = false;
     return res.json({ message: "Student account updated successfully" });
   } catch (error) {
+    if (transactionStarted) {
+      try {
+        await connection.rollback();
+      } catch (rollbackError) {
+        console.error("Student update rollback error:", rollbackError);
+      }
+    }
     if (error.code === "ER_DUP_ENTRY") {
       return res.status(409).json({
         message: isDuplicateEmailError(error)

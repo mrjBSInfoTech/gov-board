@@ -29,6 +29,7 @@ import {
   fetchCalendarEvents,
   updateCalendarEvent,
 } from "../../api/officer/calendarAPI";
+import CalendarForm from "../../components/officer/Calendar/CalendarForm";
 
 const OFFICER_CALENDAR_API = {
   createCalendarEvent,
@@ -40,16 +41,6 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = Array.from({ length: 12 }, (_, index) =>
   new Date(2020, index, 1).toLocaleString("en-US", { month: "long" }),
 );
-const REMINDER_OPTIONS = [
-  { value: "", label: "No reminder" },
-  { value: "0", label: "At event time" },
-  { value: "5", label: "5 minutes before" },
-  { value: "10", label: "10 minutes before" },
-  { value: "15", label: "15 minutes before" },
-  { value: "30", label: "30 minutes before" },
-  { value: "60", label: "1 hour before" },
-  { value: "1440", label: "1 day before" },
-];
 
 const pad = (value) => String(value).padStart(2, "0");
 const toDateKey = (date) =>
@@ -68,14 +59,6 @@ const eventAudience = (event) => {
   if (event.visibility_scope === "college") return `${event.college} college`;
   return event.room_name || "This room";
 };
-const emptyForm = (date) => ({
-  title: "",
-  description: "",
-  date,
-  startTime: "09:00",
-  endTime: "10:00",
-  reminder_minutes: "",
-});
 
 function getCalendarDays(year, month) {
   const firstDay = new Date(year, month, 1).getDay();
@@ -118,9 +101,9 @@ export default function Calendar({
   const [saving, setSaving] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [formDefaultDate, setFormDefaultDate] = useState(todayKey);
   const [eventListOpen, setEventListOpen] = useState(false);
   const [editingEvent, setEditingEvent] = useState(null);
-  const [form, setForm] = useState(emptyForm(todayKey));
 
   const loadEvents = useCallback(async () => {
     try {
@@ -171,7 +154,7 @@ export default function Calendar({
 
   const openCreateDialog = (dateKey = selectedDate) => {
     setEditingEvent(null);
-    setForm(emptyForm(dateKey));
+    setFormDefaultDate(dateKey);
     setDialogOpen(true);
   };
 
@@ -183,15 +166,7 @@ export default function Calendar({
   const openEditDialog = (event) => {
     setEventListOpen(false);
     setEditingEvent(event);
-    setForm({
-      title: event.title,
-      description: event.description || "",
-      date: eventDateKey(event),
-      startTime: eventTime(event),
-      endTime: endTime(event),
-      reminder_minutes:
-        event.reminder_minutes === null ? "" : String(event.reminder_minutes),
-    });
+    setFormDefaultDate(eventDateKey(event));
     setDialogOpen(true);
   };
 
@@ -202,21 +177,9 @@ export default function Calendar({
     setViewDate(new Date(date.getFullYear(), date.getMonth(), 1));
   };
 
-  const handleSubmit = async (submitEvent) => {
-    submitEvent.preventDefault();
-    if (form.date < todayKey) {
-      setErrorMessage("Events can only be scheduled for today or a future date.");
-      return;
-    }
+  const handleSubmit = async ({ date: eventDate, payload }) => {
     setSaving(true);
     setErrorMessage("");
-    const payload = {
-      title: form.title,
-      description: form.description,
-      start_at: `${form.date} ${form.startTime}:00`,
-      end_at: form.endTime ? `${form.date} ${form.endTime}:00` : "",
-      reminder_minutes: form.reminder_minutes,
-    };
     try {
       if (editingEvent) {
         await updateEvent(editingEvent.event_id, payload, scopedRoomId);
@@ -224,12 +187,13 @@ export default function Calendar({
         await createEvent(payload, scopedRoomId);
       }
       setDialogOpen(false);
-      setSelectedDate(form.date);
-      const date = parseDateKey(form.date);
-      setViewDate(new Date(date.getFullYear(), date.getMonth(), 1));
+      setSelectedDate(eventDate);
+      const parsedDate = parseDateKey(eventDate);
+      setViewDate(new Date(parsedDate.getFullYear(), parsedDate.getMonth(), 1));
       await loadEvents();
     } catch (error) {
       setErrorMessage(error.message);
+      throw error;
     } finally {
       setSaving(false);
     }
@@ -246,41 +210,56 @@ export default function Calendar({
     }
   };
 
-  const updateForm = (field) => (event) =>
-    setForm((current) => ({ ...current, [field]: event.target.value }));
-
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>{title}</title>
       </Helmet>
 
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ sm: "center" }}
-        spacing={2}
-        sx={{ mb: 3 }}
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", sm: "center" },
+          flexDirection: { xs: "column", sm: "row" },
+          gap: 2,
+          mb: 2,
+        }}
       >
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>
+        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+          <Typography
+            variant="h4"
+            sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2rem" }, mb: 0.75 }}
+          >
             {title}
           </Typography>
-          <Typography color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             {description}
           </Typography>
           {scopeDescription && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               {scopeDescription}
             </Typography>
           )}
         </Box>
         {!readOnly && (
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => openCreateDialog()}>
-            Add event
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => openCreateDialog()}
+          >
+            Add Event
           </Button>
         )}
-      </Stack>
+      </Box>
+
+      <Typography
+        color="text.secondary"
+        sx={{ mb: scopeDescription ? 0.5 : 2 }}
+      >
+
+      </Typography>
+
 
       {errorMessage && (
         <Alert severity="error" onClose={() => setErrorMessage("")} sx={{ mb: 2 }}>
@@ -482,11 +461,10 @@ export default function Calendar({
                         {eventTime(event)}
                         {event.end_at ? ` - ${endTime(event)}` : ""}
                         {event.reminder_minutes !== null
-                          ? ` · Reminder: ${
-                              event.reminder_minutes === 0
-                                ? "at event time"
-                                : `${event.reminder_minutes} minutes before`
-                            }`
+                          ? ` · Reminder: ${event.reminder_minutes === 0
+                            ? "at event time"
+                            : `${event.reminder_minutes} minutes before`
+                          }`
                           : ""}
                       </Typography>
                       {event.description && (
@@ -538,72 +516,17 @@ export default function Calendar({
         </DialogActions>
       </Dialog>
 
-      {!readOnly && <Dialog open={dialogOpen} onClose={() => !saving && setDialogOpen(false)} fullWidth maxWidth="sm">
-        <Box component="form" onSubmit={handleSubmit}>
-          <DialogTitle>{editingEvent ? "Edit event" : "Add event"}</DialogTitle>
-          <DialogContent dividers>
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              <TextField label="Event title" value={form.title} onChange={updateForm("title")} required autoFocus />
-              <TextField
-                label="Event details or description"
-                value={form.description}
-                onChange={updateForm("description")}
-                multiline
-                minRows={3}
-              />
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
-                <TextField
-                  label="Date"
-                  type="date"
-                  value={form.date}
-                  onChange={updateForm("date")}
-                  inputProps={{ min: todayKey }}
-                  InputLabelProps={{ shrink: true }}
-                  required
-                  fullWidth
-                />
-                <TextField
-                  label="Start time"
-                  type="time"
-                  value={form.startTime}
-                  onChange={updateForm("startTime")}
-                  InputLabelProps={{ shrink: true }}
-                  required
-                  fullWidth
-                />
-                <TextField
-                  label="End time"
-                  type="time"
-                  value={form.endTime}
-                  onChange={updateForm("endTime")}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-              </Stack>
-              <TextField
-                select
-                label="Reminder"
-                value={form.reminder_minutes}
-                onChange={updateForm("reminder_minutes")}
-              >
-                {REMINDER_OPTIONS.map((option) => (
-                  <MenuItem key={option.value} value={option.value}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </TextField>
-            </Stack>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={saving}>
-              {saving ? "Saving..." : editingEvent ? "Save changes" : "Create event"}
-            </Button>
-          </DialogActions>
-        </Box>
-      </Dialog>}
+      {!readOnly && (
+        <CalendarForm
+          open={dialogOpen}
+          onClose={() => !saving && setDialogOpen(false)}
+          editingEvent={editingEvent}
+          defaultDate={formDefaultDate}
+          minDate={todayKey}
+          saving={saving}
+          onSubmit={handleSubmit}
+        />
+      )}
     </Box>
   );
 }

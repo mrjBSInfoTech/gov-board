@@ -336,15 +336,19 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
           display: "flex",
           flexDirection: { xs: "column", sm: "row" },
           justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
+          alignItems: { xs: "stretch", sm: "center" },
           gap: 2,
-          mb: 3,
+          mb: 2,
         }}
       >
-        <Box>
+        <Box sx={{ mb: { xs: 0.5, sm: 0 } }}>
           <Typography
             variant="h4"
-            sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 } }}
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
           >
             {governancePage
               ? `Announcement${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
@@ -352,7 +356,7 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
               ? `Hub${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
               : `Announcements${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             {governancePage && hasCurrentRoom
               ? `Making announcements for room ${joinedRoom.room_number}`
               : hasCurrentRoom
@@ -366,12 +370,25 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
         </Box>
 
         {isRoomHub && !governancePage && (
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              gap: 1,
+              width: { xs: "100%", sm: "auto" },
+            }}
+          >
             {hasCurrentRoom && (
               <Button
                 variant="outlined"
                 color="error"
                 onClick={() => setLeaveDialogOpen(true)}
+                sx={{
+                  minHeight: 44,
+                  borderRadius: 2,
+                  textTransform: "none",
+                  fontWeight: 700,
+                }}
               >
                 Leave Room
               </Button>
@@ -380,6 +397,12 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
               <Button
                 variant="outlined"
                 onClick={() => setJoinRequestsOpen(true)}
+                sx={{
+                  minHeight: 44,
+                  borderRadius: 2,
+                  textTransform: "none",
+                  fontWeight: 700,
+                }}
               >
                 Join Request
               </Button>
@@ -387,6 +410,12 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
             <Button
               variant="outlined"
               onClick={() => navigate("/officer/rooms/main")}
+              sx={{
+                minHeight: 44,
+                borderRadius: 2,
+                textTransform: "none",
+                fontWeight: 700,
+              }}
             >
               All Rooms
             </Button>
@@ -399,7 +428,13 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
             color="primary"
             startIcon={<AddIcon />}
             onClick={handleOpenAddForm}
-            sx={{ borderRadius: 2, px: 3, py: 1, fontWeight: "bold", textTransform: "none" }}
+            sx={{
+              minHeight: 44,
+              borderRadius: 2,
+              px: 3,
+              textTransform: "none",
+              fontWeight: 700,
+            }}
           >
             Add Announcement
           </Button>

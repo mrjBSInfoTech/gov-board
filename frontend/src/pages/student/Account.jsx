@@ -6,10 +6,21 @@ export default function StudentAccount() {
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard"><title>Account</title></Helmet>
-      <Typography variant="h4" sx={{ fontWeight: "bold", mb: 1 }}>Account</Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
-        Manage your student information and password.
-      </Typography>
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+        <Typography
+          variant="h4"
+          sx={{
+            fontWeight: 800,
+            fontSize: { xs: "1.5rem", sm: "2rem" },
+            mb: 0.75,
+          }}
+        >
+          Account
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Manage your student information and password.
+        </Typography>
+      </Box>
       <AccountSettings
         role="student"
         onProfileUpdated={(profile) => {

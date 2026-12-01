@@ -28,7 +28,7 @@ function StudentDelete({ open, handleClose, selectedStudent, onDelete }) {
       onClose={handleClose}
       TransitionComponent={Transition}
       keepMounted
-      PaperProps={{ sx: { minWidth: "380px", borderRadius: 3 } }}
+      PaperProps={{ sx: { width: "100%", maxWidth: 420, borderRadius: 3 } }}
     >
       <DialogTitle sx={{ fontWeight: "bold", display: "flex", alignItems: "center", gap: 1 }}>
         <WarningAmberIcon color="error" />

@@ -5,8 +5,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
   CircularProgress,
   Grid,
   Paper,
@@ -15,7 +13,7 @@ import {
 import CampaignOutlinedIcon from "@mui/icons-material/CampaignOutlined";
 import GroupsOutlinedIcon from "@mui/icons-material/GroupsOutlined";
 import GavelOutlinedIcon from "@mui/icons-material/GavelOutlined";
-import ArrowForwardOutlinedIcon from "@mui/icons-material/ArrowForwardOutlined";
+import DashboardMetricCard from "../../components/common/DashboardMetricCard";
 import { API_BASE_URL } from "../../api/apiBaseURL";
 
 export default function Dashboard() {
@@ -72,41 +70,49 @@ export default function Dashboard() {
       title: "Announcements",
       value: summary.announcements,
       subtitle: "Published in your rooms",
-      icon: <CampaignOutlinedIcon sx={{ fontSize: 38 }} />,
-      color: "linear-gradient(135deg, #14b8a6 0%, #0f766e 100%)",
-      action: () => navigate("/officer/announcement"),
+      icon: <CampaignOutlinedIcon />,
+      accentColor: "#0f766e",
+      iconBackground: "linear-gradient(135deg, #14b8a6 0%, #0f766e 100%)",
+      action: () => navigate("/officer/rooms/main"),
       buttonLabel: "Open announcements",
     },
     {
       title: "Account",
       value: summary.account,
       subtitle: "Officer profile and access",
-      icon: <GroupsOutlinedIcon sx={{ fontSize: 38 }} />,
-      color: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
+      icon: <GroupsOutlinedIcon />,
+      accentColor: "#2563eb",
+      iconBackground: "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)",
       action: () => navigate("/officer/account"),
       buttonLabel: "Manage account",
     },
     {
       title: "Moderate",
       value: summary.moderate,
-      subtitle: "Pending items to review",
-      icon: <GavelOutlinedIcon sx={{ fontSize: 38 }} />,
-      color: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
-      action: () => navigate("/officer/moderate"),
-      buttonLabel: "Review updates",
+      subtitle: "Students in your section",
+      icon: <GavelOutlinedIcon />,
+      accentColor: "#d97706",
+      iconBackground: "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+      action: () => navigate("/officer/rooms/main"),
+      buttonLabel: "Open rooms",
     },
   ];
 
+  const quickActions = [
+    { label: "Rooms & Announcements", path: "/officer/rooms/main" },
+    { label: "Account", path: "/officer/account" },
+  ];
+
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1440, mx: "auto", width: "100%" }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>Dashboard</title>
       </Helmet>
 
-      <Box sx={{ mb: 3 }}>
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
         <Typography
           variant="h4"
-          sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 }, mb: 1 }}
+          sx={{ fontWeight: 800, fontSize: { xs: "1.5rem", sm: "2rem" }, mb: 0.75 }}
         >
           Dashboard
         </Typography>
@@ -127,96 +133,43 @@ export default function Dashboard() {
         </Box>
       ) : (
         <>
-          <Grid container spacing={3} sx={{ mb: 4 }}>
-            {cards.map((card) => (
-              <Grid item xs={12} md={4} key={card.title}>
-                <Card
-                  sx={{
-                    height: "100%",
-                    borderRadius: 3,
-                    border: "1px solid",
-                    borderColor: "divider",
-                    boxShadow: "none",
-                  }}
-                >
-                  <CardContent sx={{ p: 3 }}>
-                    <Box
-                      sx={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "flex-start",
-                        mb: 3,
-                      }}
-                    >
-                      <Box>
-                        <Typography variant="overline" color="text.secondary">
-                          {card.title}
-                        </Typography>
-                        <Typography variant="h3" sx={{ fontWeight: 700 }}>
-                          {card.value}
-                        </Typography>
-                      </Box>
-                      <Box
-                        sx={{
-                          width: 56,
-                          height: 56,
-                          borderRadius: 2,
-                          display: "grid",
-                          placeItems: "center",
-                          color: "#fff",
-                          background: card.color,
-                        }}
-                      >
-                        {card.icon}
-                      </Box>
-                    </Box>
-
-                    <Typography
-                      variant="body2"
-                      color="text.secondary"
-                      sx={{ mb: 2 }}
-                    >
-                      {card.subtitle}
-                    </Typography>
-
-                    <Button
-                      variant="text"
-                      endIcon={<ArrowForwardOutlinedIcon />}
-                      onClick={card.action}
-                      sx={{ p: 0, minWidth: 0, fontWeight: 600 }}
-                    >
-                      {card.buttonLabel}
-                    </Button>
-                  </CardContent>
-                </Card>
+          <Grid container spacing={{ xs: 2, sm: 2.5, md: 3 }} sx={{ mb: { xs: 3, md: 4 } }}>
+            {cards.map((card, index) => (
+              <Grid
+                key={card.title}
+                size={{ xs: 12, sm: index === 2 ? 12 : 6, md: 4 }}
+                sx={{ display: "flex" }}
+              >
+                <DashboardMetricCard {...card} />
               </Grid>
             ))}
           </Grid>
 
-          <Paper variant="outlined" sx={{ p: 3, borderRadius: 3 }}>
+          <Paper variant="outlined" sx={{ p: { xs: 2.25, sm: 3 }, borderRadius: 3 }}>
             <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>
               Quick actions
             </Typography>
 
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
-              <Button
-                variant="contained"
-                onClick={() => navigate("/officer/announcement")}
-              >
-                Announcements
-              </Button>
-              <Button
-                variant="contained"
-                onClick={() => navigate("/officer/account")}
-              >
-                Account
-              </Button>
-              <Button
-                variant="contained"
-                onClick={() => navigate("/officer/moderate")}
-              >
-                Moderate
-              </Button>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "1fr",
+                  sm: "repeat(2, minmax(0, max-content))",
+                },
+                gap: 1.5,
+              }}
+            >
+              {quickActions.map((item) => (
+                <Button
+                  key={item.label}
+                  variant="contained"
+                  onClick={() => navigate(item.path)}
+                  sx={{ borderRadius: 2, px: 2.5, py: 1.1 }}
+                >
+                  {item.label}
+                </Button>
+              ))}
             </Box>
           </Paper>
         </>

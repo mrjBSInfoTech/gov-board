@@ -148,10 +148,14 @@ export default function GovernanceSection() {
         <title>{section.title}</title>
       </Helmet>
 
-      <Box sx={{ mb: 3 }}>
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
         <Typography
           variant="h4"
-          sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 }, mb: 1 }}
+          sx={{
+            fontWeight: 800,
+            fontSize: { xs: "1.5rem", sm: "2rem" },
+            mb: 0.75,
+          }}
         >
           {section.title}
         </Typography>

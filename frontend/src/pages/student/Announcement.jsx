@@ -258,21 +258,25 @@ export default function AnnouncementPage() {
           display: "flex",
           flexDirection: { xs: "column", sm: "row" },
           justifyContent: "space-between",
-          alignItems: { xs: "flex-start", sm: "center" },
-          mb: 3,
+          alignItems: { xs: "stretch", sm: "center" },
+          mb: 2,
           gap: 2,
         }}
       >
-        <Box>
+        <Box sx={{ mb: { xs: 0.5, sm: 0 } }}>
           <Typography
             variant="h4"
-            sx={{ fontWeight: "bold", fontSize: { xs: 24, sm: 32 } }}
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
           >
             {isRoomHub
               ? `Hub${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
               : `Announcements${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
+          <Typography variant="body1" color="text.secondary">
             {hasCurrentRoom
               ? `Viewing announcements for room ${joinedRoom.room_number}`
               : isRoomHub
@@ -282,12 +286,25 @@ export default function AnnouncementPage() {
         </Box>
 
         {isRoomHub && (
-          <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", sm: "row" },
+              gap: 1,
+              width: { xs: "100%", sm: "auto" },
+            }}
+          >
             {hasCurrentRoom && (
               <Button
                 variant="outlined"
                 color="error"
                 onClick={() => setLeaveDialogOpen(true)}
+                sx={{
+                  minHeight: 44,
+                  borderRadius: 2,
+                  textTransform: "none",
+                  fontWeight: 700,
+                }}
               >
                 Leave Room
               </Button>
@@ -295,6 +312,12 @@ export default function AnnouncementPage() {
             <Button
               variant="outlined"
               onClick={() => navigate("/student/rooms/main")}
+              sx={{
+                minHeight: 44,
+                borderRadius: 2,
+                textTransform: "none",
+                fontWeight: 700,
+              }}
             >
               All Rooms
             </Button>

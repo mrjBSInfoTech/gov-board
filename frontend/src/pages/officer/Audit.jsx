@@ -122,17 +122,21 @@ export default function Audit({ roomId }) {
       <Helmet titleTemplate="%s - GovBoard">
         <title>Audit</title>
       </Helmet>
-      <Stack spacing={0.75} sx={{ mb: 3 }}>
-        <Typography variant="overline" color="primary" sx={{ fontWeight: 700 }}>
-          Oversight
-        </Typography>
-        <Typography variant="h4">
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+        <Typography
+          variant="h4"
+          sx={{
+            fontWeight: 800,
+            fontSize: { xs: "1.5rem", sm: "2rem" },
+            mb: 0.75,
+          }}
+        >
           Audit Logs
         </Typography>
-        <Typography color="text.secondary">
+        <Typography variant="body1" color="text.secondary">
           Review student and officer activity in your year and section.
         </Typography>
-      </Stack>
+      </Box>
 
       <Paper
         sx={{
