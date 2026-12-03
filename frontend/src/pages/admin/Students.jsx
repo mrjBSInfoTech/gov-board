@@ -18,10 +18,12 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
+import { useTheme } from "@mui/material/styles";
 import {
   addAccount,
   deleteAccount,
   fetchAccounts,
+  fetchAdminAccounts,
   updateAccount,
 } from "../../api/admin/accountAPI";
 import {
@@ -30,6 +32,7 @@ import {
   fetchStudents,
   updateStudent,
 } from "../../api/admin/studentAPI";
+import { fetchColleges } from "../../api/admin/roomAPI";
 import AccountCard from "../../components/admin/Account/AccountCard";
 import AccountDelete from "../../components/admin/Account/AccountDelete";
 import AccountForm from "../../components/admin/Account/AccountForm";
@@ -48,9 +51,12 @@ function SlideTransition(props) {
 }
 
 export default function Students() {
+  const theme = useTheme();
   const [accounts, setAccounts] = useState([]);
+  const [adminColleges, setAdminColleges] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCollege, setSelectedCollege] = useState("All");
   const [selectedSection, setSelectedSection] = useState("All");
   const [selectedType, setSelectedType] = useState("all");
   const [selectedStudent, setSelectedStudent] = useState(null);
@@ -98,6 +104,11 @@ export default function Students() {
     }
   };
 
+  const collegeOptions = useMemo(
+    () => ["All", ...adminColleges],
+    [adminColleges],
+  );
+
   const sectionOptions = useMemo(
     () => [
       "All",
@@ -113,17 +124,22 @@ export default function Students() {
         selectedType === "all" ||
         (selectedType === "officer" && account.is_officer) ||
         (selectedType === "student" && !account.is_officer);
+      const matchesCollege =
+        selectedCollege === "All" ||
+        String(account.college || "").trim().toLowerCase() ===
+          selectedCollege.toLowerCase();
       const matchesSection =
         selectedSection === "All" || account.section === selectedSection;
       const searchable =
         `${account.first_name} ${account.last_name} ${account.student_number} ${account.email || ""} ${account.position} ${account.room_name || ""} ${account.course} ${account.section} ${account.college}`.toLowerCase();
       return (
         matchesType &&
+        matchesCollege &&
         matchesSection &&
         (!keyword || searchable.includes(keyword))
       );
     });
-  }, [accounts, searchTerm, selectedSection, selectedType]);
+  }, [accounts, searchTerm, selectedCollege, selectedSection, selectedType]);
 
   const filteredOfficers = useMemo(
     () => filteredAccounts.filter((account) => account.is_officer),
@@ -138,10 +154,31 @@ export default function Students() {
   const loadAccounts = useCallback(async () => {
     setLoading(true);
     try {
-      const [students, officers] = await Promise.all([
+      const [students, officers, admins, knownColleges] = await Promise.all([
         fetchStudents(),
         fetchAccounts(),
+        fetchAdminAccounts().catch(() => []),
+        fetchColleges().catch(() => []),
       ]);
+      const allCollegeValues = [
+        ...(Array.isArray(knownColleges) ? knownColleges : []),
+        ...(Array.isArray(admins) ? admins.map((admin) => admin.college) : []),
+        ...(Array.isArray(students)
+          ? students.map((student) => student.college)
+          : []),
+        ...(Array.isArray(officers)
+          ? officers.map((officer) => officer.college)
+          : []),
+      ];
+      const uniqueColleges = Array.from(
+        new Map(
+          allCollegeValues
+            .map((college) => String(college || "").trim())
+            .filter(Boolean)
+            .map((college) => [college.toLowerCase(), college]),
+        ).values(),
+      ).sort((a, b) => a.localeCompare(b));
+      setAdminColleges(uniqueColleges);
       setAccounts(
         [
           ...students.map((student) => ({ ...student, is_officer: false })),
@@ -183,13 +220,28 @@ export default function Students() {
     await loadAccounts();
   };
 
+  const existingOfficers = useMemo(
+    () => accounts.filter((account) => account.is_officer),
+    [accounts],
+  );
+
   const handleOfficerSubmit = async (formData) => {
     if (selectedOfficer) {
       await updateAccount(selectedOfficer.officer_id, formData);
-      showSnackbar("Officer account updated.", "success");
+      showSnackbar(
+        formData.confirmReplace
+          ? "Officer account updated and previous officer replaced."
+          : "Officer account updated.",
+        "success",
+      );
     } else {
       await addAccount(formData);
-      showSnackbar("Officer account created.", "success");
+      showSnackbar(
+        formData.confirmReplace
+          ? "Officer account created and previous officer replaced."
+          : "Officer account created.",
+        "success",
+      );
     }
     setOfficerFormOpen(false);
     setSelectedOfficer(null);
@@ -289,23 +341,50 @@ export default function Students() {
         )}
       </Box>
 
-      {!loading && (
+      <Paper
+        sx={{
+          p: { xs: 1.5, sm: 2 },
+          mt: 2.5,
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+        variant="outlined"
+      >
         <Box
           sx={{
             display: "flex",
-            gap: 2,
-            mb: 2.5,
-            flexDirection: { xs: "column", md: "row" },
-            alignItems: { xs: "stretch", md: "center" },
+            flexDirection: { xs: "column", lg: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "stretch", lg: "center" },
+            gap: 1.25,
+            width: "100%",
           }}
         >
           <TextField
-            fullWidth
+            variant="outlined"
+            placeholder="Search by name, student number, course, or college..."
             size="small"
+            sx={{
+              width: { xs: "100%", lg: 280 },
+              maxWidth: { lg: 360 },
+              flex: { lg: 1 },
+              "& .MuiOutlinedInput-root": {
+                color: theme.palette.text.primary,
+                backgroundColor: theme.palette.background.default,
+                borderRadius: 1.5,
+                "& fieldset": { borderColor: theme.palette.divider },
+                "&:hover fieldset": {
+                  borderColor: theme.palette.text.secondary,
+                },
+              },
+              "& .MuiInputBase-input::placeholder": {
+                color: theme.palette.text.secondary,
+                opacity: 1,
+              },
+            }}
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search by name, student number, course, or college"
-            sx={{ maxWidth: { md: 360 } }}
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
@@ -315,37 +394,116 @@ export default function Students() {
             }}
           />
 
-          <FormControl size="small" sx={{ minWidth: { md: 220 } }}>
-            <Select
-              value={selectedType}
-              onChange={(event) => setSelectedType(event.target.value)}
-              aria-label="Filter by account type"
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              flexWrap: "wrap",
+              justifyContent: { xs: "stretch", lg: "flex-end" },
+              width: { xs: "100%", lg: "auto" },
+            }}
+          >
+            <FormControl
+              size="small"
+              sx={{
+                minWidth: { xs: "100%", sm: 200 },
+                width: { xs: "100%", sm: "auto" },
+              }}
             >
-              {ACCOUNT_FILTERS.map((filter) => (
-                <MenuItem key={filter.value} value={filter.value}>
-                  {filter.label}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              <Select
+                value={selectedType}
+                onChange={(event) => setSelectedType(event.target.value)}
+                aria-label="Filter by account type"
+                sx={{
+                  fontSize: 12,
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  ".MuiOutlinedInput-notchedOutline": {
+                    borderColor: theme.palette.divider,
+                  },
+                }}
+              >
+                {ACCOUNT_FILTERS.map((filter) => (
+                  <MenuItem key={filter.value} value={filter.value}>
+                    {filter.label}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
 
-          <FormControl size="small" sx={{ minWidth: { md: 170 } }}>
-            <Select
-              value={selectedSection}
-              onChange={(event) => setSelectedSection(event.target.value)}
-              aria-label="Filter by section"
+            <FormControl
+              size="small"
+              sx={{
+                minWidth: { xs: "100%", sm: 170 },
+                width: { xs: "100%", sm: "auto" },
+              }}
             >
-              {sectionOptions.map((section) => (
-                <MenuItem key={section} value={section}>
-                  {section === "All" ? "All Sections" : `Section ${section}`}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              <Select
+                value={selectedCollege}
+                onChange={(event) => setSelectedCollege(event.target.value)}
+                aria-label="Filter by college"
+                sx={{
+                  fontSize: 12,
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  ".MuiOutlinedInput-notchedOutline": {
+                    borderColor: theme.palette.divider,
+                  },
+                }}
+              >
+                {collegeOptions.map((college) => (
+                  <MenuItem key={college} value={college}>
+                    {college === "All" ? "All Colleges" : college}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <FormControl
+              size="small"
+              sx={{
+                minWidth: { xs: "100%", sm: 150 },
+                width: { xs: "100%", sm: "auto" },
+              }}
+            >
+              <Select
+                value={selectedSection}
+                onChange={(event) => setSelectedSection(event.target.value)}
+                aria-label="Filter by section"
+                sx={{
+                  fontSize: 12,
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  ".MuiOutlinedInput-notchedOutline": {
+                    borderColor: theme.palette.divider,
+                  },
+                }}
+              >
+                {sectionOptions.map((section) => (
+                  <MenuItem key={section} value={section}>
+                    {section === "All" ? "All Sections" : `Section ${section}`}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
         </Box>
-      )}
+      </Paper>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          mt: 2,
+          p: { xs: 2, sm: 3 },
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+      >
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />
@@ -430,6 +588,7 @@ export default function Students() {
           setSelectedOfficer(null);
         }}
         selectedAccount={selectedOfficer}
+        existingOfficers={existingOfficers}
         onSubmit={handleOfficerSubmit}
       />
       <AccountDelete

@@ -329,7 +329,7 @@ router.post("/:id/promote", authenticateAdmin, async (req, res) => {
     try {
       await connection.beginTransaction();
       const [[student]] = await connection.query(
-        `SELECT s.student_id, s.first_name, s.last_name, rm.position
+        `SELECT s.student_id, s.first_name, s.last_name, s.batch_id, rm.position
            FROM student s
            INNER JOIN room_member rm ON rm.member_id = s.student_id
            INNER JOIN room r ON r.room_id = rm.room_id
@@ -348,9 +348,9 @@ router.post("/:id/promote", authenticateAdmin, async (req, res) => {
            FROM room_member rm
            INNER JOIN student s ON s.student_id = rm.member_id
           WHERE rm.room_id = ? AND rm.member_type = 'officer'
-            AND rm.position = ? AND rm.member_id <> ?
+            AND rm.position = ? AND s.batch_id <=> ? AND rm.member_id <> ?
           LIMIT 1 FOR UPDATE`,
-        [roomId, position, studentId],
+        [roomId, position, student.batch_id ?? null, studentId],
       );
       if (duplicates.length && !confirmReplace) {
         await connection.rollback();

@@ -10,13 +10,21 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
   IconButton,
+  InputAdornment,
   MenuItem,
   Paper,
+  Select,
   Stack,
   TextField,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
+import { DatePicker } from "@mui/x-date-pickers/DatePicker";
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider";
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs";
+import dayjs from "dayjs";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import AddIcon from "@mui/icons-material/Add";
@@ -86,6 +94,7 @@ export default function Calendar({
   scopeDescription = "",
   readOnly = false,
 }) {
+  const theme = useTheme();
   const {
     createCalendarEvent: createEvent,
     deleteCalendarEvent: deleteEvent,
@@ -267,71 +276,227 @@ export default function Calendar({
         </Alert>
       )}
 
-      <Paper variant="outlined" sx={{ p: { xs: 1.5, sm: 3 }, borderRadius: 3 }}>
-        <Stack
-          direction={{ xs: "column", md: "row" }}
-          justifyContent="space-between"
-          spacing={2}
-          sx={{ mb: 3 }}
+      <Paper
+        sx={{
+          p: { xs: 1.5, sm: 2 },
+          mt: 2.5,
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+        variant="outlined"
+      >
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", lg: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "stretch", lg: "center" },
+            gap: 1.25,
+            width: "100%",
+          }}
         >
-          <Stack direction="row" alignItems="center" spacing={1}>
-            <IconButton aria-label="Previous month" onClick={() => moveMonth(-1)}>
-              <ChevronLeftIcon />
-            </IconButton>
-            <TextField
-              select
-              size="small"
-              value={viewDate.getMonth()}
-              onChange={(event) =>
-                setViewDate(new Date(viewDate.getFullYear(), Number(event.target.value), 1))
-              }
-              sx={{ minWidth: 140 }}
+          <TextField
+            variant="outlined"
+            placeholder="Search title or date..."
+            size="small"
+            sx={{
+              width: { xs: "100%", lg: 280 },
+              maxWidth: { lg: 300 },
+              flex: { lg: 1 },
+              "& .MuiOutlinedInput-root": {
+                color: theme.palette.text.primary,
+                backgroundColor: theme.palette.background.default,
+                borderRadius: 1.5,
+                "& fieldset": { borderColor: theme.palette.divider },
+                "&:hover fieldset": {
+                  borderColor: theme.palette.text.secondary,
+                },
+              },
+              "& .MuiInputBase-input::placeholder": {
+                color: theme.palette.text.secondary,
+                opacity: 1,
+              },
+            }}
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              flexWrap: "wrap",
+              justifyContent: { xs: "stretch", lg: "flex-end" },
+              width: { xs: "100%", lg: "auto" },
+            }}
+          >
+            <LocalizationProvider dateAdapter={AdapterDayjs}>
+              <DatePicker
+                value={dayjs(selectedDate)}
+                onChange={(newDate) => {
+                  if (newDate && newDate.isValid()) {
+                    handleDateSearch(newDate.format("YYYY-MM-DD"));
+                  }
+                }}
+                enableAccessibleFieldDOMStructure={false}
+                slots={{ textField: TextField }}
+                slotProps={{
+                  textField: {
+                    size: "small",
+                    placeholder: "Select Date",
+                    sx: {
+                      width: { xs: "100%", sm: 180 },
+                      minWidth: { xs: "100%", sm: 180 },
+                      "& .MuiOutlinedInput-root": {
+                        fontSize: 13,
+                        color: theme.palette.text.primary,
+                        backgroundColor: theme.palette.background.default,
+                        borderRadius: 1.5,
+                        "& fieldset": { borderColor: theme.palette.divider },
+                        "&:hover fieldset": {
+                          borderColor: theme.palette.text.secondary,
+                        },
+                      },
+                    },
+                  },
+                }}
+              />
+            </LocalizationProvider>
+
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 0.75,
+                width: { xs: "100%", sm: "auto" },
+              }}
             >
-              {MONTHS.map((month, index) => (
-                <MenuItem key={month} value={index}>
-                  {month}
-                </MenuItem>
-              ))}
-            </TextField>
-            <TextField
-              select
-              size="small"
-              value={viewDate.getFullYear()}
-              onChange={(event) =>
-                setViewDate(new Date(Number(event.target.value), viewDate.getMonth(), 1))
-              }
-              sx={{ width: 110 }}
-            >
-              {Array.from({ length: 21 }, (_, index) => viewDate.getFullYear() - 10 + index).map(
-                (year) => (
-                  <MenuItem key={year} value={year}>
-                    {year}
-                  </MenuItem>
-                ),
-              )}
-            </TextField>
-            <IconButton aria-label="Next month" onClick={() => moveMonth(1)}>
-              <ChevronRightIcon />
-            </IconButton>
-          </Stack>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
-            <TextField
-              size="small"
-              value={searchTerm}
-              onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search title or date"
-              InputProps={{ startAdornment: <SearchIcon fontSize="small" sx={{ mr: 1 }} /> }}
-            />
-            <TextField
-              size="small"
-              type="date"
-              label="Go to date"
-              value={selectedDate}
-              onChange={(event) => handleDateSearch(event.target.value)}
-              InputLabelProps={{ shrink: true }}
-            />
-          </Stack>
-        </Stack>
+              <IconButton
+                size="small"
+                aria-label="Previous month"
+                onClick={() => moveMonth(-1)}
+                sx={{
+                  border: "1px solid",
+                  borderColor: theme.palette.divider,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                }}
+              >
+                <ChevronLeftIcon fontSize="small" />
+              </IconButton>
+
+              <FormControl
+                size="small"
+                sx={{
+                  minWidth: { xs: 0, sm: 135 },
+                  flex: { xs: 1, sm: "none" },
+                }}
+              >
+                <Select
+                  value={viewDate.getMonth()}
+                  onChange={(event) =>
+                    setViewDate(
+                      new Date(
+                        viewDate.getFullYear(),
+                        Number(event.target.value),
+                        1,
+                      ),
+                    )
+                  }
+                  sx={{
+                    fontSize: 12,
+                    color: theme.palette.text.primary,
+                    backgroundColor: theme.palette.background.default,
+                    borderRadius: 1.5,
+                    ".MuiOutlinedInput-notchedOutline": {
+                      borderColor: theme.palette.divider,
+                    },
+                  }}
+                >
+                  {MONTHS.map((month, index) => (
+                    <MenuItem key={month} value={index}>
+                      {month}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <FormControl
+                size="small"
+                sx={{
+                  minWidth: { xs: 0, sm: 95 },
+                  width: { xs: 95, sm: 95 },
+                }}
+              >
+                <Select
+                  value={viewDate.getFullYear()}
+                  onChange={(event) =>
+                    setViewDate(
+                      new Date(
+                        Number(event.target.value),
+                        viewDate.getMonth(),
+                        1,
+                      ),
+                    )
+                  }
+                  sx={{
+                    fontSize: 12,
+                    color: theme.palette.text.primary,
+                    backgroundColor: theme.palette.background.default,
+                    borderRadius: 1.5,
+                    ".MuiOutlinedInput-notchedOutline": {
+                      borderColor: theme.palette.divider,
+                    },
+                  }}
+                >
+                  {Array.from(
+                    { length: 21 },
+                    (_, index) => viewDate.getFullYear() - 10 + index,
+                  ).map((year) => (
+                    <MenuItem key={year} value={year}>
+                      {year}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+
+              <IconButton
+                size="small"
+                aria-label="Next month"
+                onClick={() => moveMonth(1)}
+                sx={{
+                  border: "1px solid",
+                  borderColor: theme.palette.divider,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                }}
+              >
+                <ChevronRightIcon fontSize="small" />
+              </IconButton>
+            </Box>
+          </Box>
+        </Box>
+      </Paper>
+
+      <Paper
+        variant="outlined"
+        sx={{
+          mt: 2,
+          p: { xs: 1.5, sm: 3 },
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+      >
 
         <Box sx={{ display: "grid", gridTemplateColumns: "repeat(7, minmax(0, 1fr))", gap: 0.75 }}>
           {WEEKDAYS.map((day) => (

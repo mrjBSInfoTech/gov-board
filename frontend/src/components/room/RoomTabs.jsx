@@ -314,14 +314,16 @@ export default function RoomTabs({
     setPromoteDialogOpen(true);
   };
 
-  const handleConfirmPromotion = async () => {
+  const handleConfirmPromotion = async (
+    confirmReplace = requiresConfirmation,
+  ) => {
     if (!selectedMember || !promotePosition) return;
 
     try {
       await promoteStudent(
         selectedMember.member_id,
         promotePosition,
-        requiresConfirmation,
+        confirmReplace === true,
         roomId,
       );
       setPromoteDialogOpen(false);
@@ -433,6 +435,9 @@ export default function RoomTabs({
         onConfirm={handleConfirmPromotion}
         error={promoteError}
         requiresConfirmation={requiresConfirmation}
+        existingOfficers={members.filter(
+          (member) => String(member.member_type).toLowerCase() === "officer",
+        )}
       />
 
       <AccountDemote

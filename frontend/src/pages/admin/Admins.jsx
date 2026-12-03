@@ -14,6 +14,7 @@ import {
 } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
+import { useTheme } from "@mui/material/styles";
 import AdminCard from "../../components/admin/Admin/AdminCard";
 import AdminDelete from "../../components/admin/Admin/AdminDelete";
 import AdminForm from "../../components/admin/Admin/AdminForm";
@@ -30,6 +31,7 @@ function SlideTransition(props) {
 }
 
 export default function Admins() {
+  const theme = useTheme();
   const [admins, setAdmins] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -196,25 +198,71 @@ export default function Admins() {
             : "View admins assigned to your college."}
       </Typography>
 
-      {!loading && (
-        <TextField
-          fullWidth
-          size="small"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          placeholder="Search admins by name, username, position, or college"
-          sx={{ maxWidth: { sm: 480 }, mb: 2.5 }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
+      <Paper
+        sx={{
+          p: { xs: 1.5, sm: 2 },
+          mt: 2.5,
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+        variant="outlined"
+      >
+        <Box
+          sx={{
+            display: "flex",
+            flexDirection: { xs: "column", lg: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "stretch", lg: "center" },
+            gap: 1.25,
+            width: "100%",
           }}
-        />
-      )}
+        >
+          <TextField
+            variant="outlined"
+            placeholder="Search admins by name, username, position, or college..."
+            size="small"
+            sx={{
+              width: { xs: "100%", lg: 360 },
+              maxWidth: { lg: 420 },
+              flex: { lg: 1 },
+              "& .MuiOutlinedInput-root": {
+                color: theme.palette.text.primary,
+                backgroundColor: theme.palette.background.default,
+                borderRadius: 1.5,
+                "& fieldset": { borderColor: theme.palette.divider },
+                "&:hover fieldset": {
+                  borderColor: theme.palette.text.secondary,
+                },
+              },
+              "& .MuiInputBase-input::placeholder": {
+                color: theme.palette.text.secondary,
+                opacity: 1,
+              },
+            }}
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+        </Box>
+      </Paper>
 
-      <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+      <Paper
+        variant="outlined"
+        sx={{
+          mt: 2,
+          p: { xs: 2, sm: 3 },
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+      >
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
             <CircularProgress />

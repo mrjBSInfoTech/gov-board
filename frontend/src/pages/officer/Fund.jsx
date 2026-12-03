@@ -7,6 +7,7 @@ import {
   Chip,
   CircularProgress,
   Grid,
+  InputAdornment,
   Paper,
   Snackbar,
   Stack,
@@ -19,6 +20,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import AccountBalanceWalletOutlinedIcon from "@mui/icons-material/AccountBalanceWalletOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import FundCard from "../../components/officer/Fund/FundCard";
@@ -50,6 +52,7 @@ const formatDate = (value) => {
 };
 
 export default function FundPage({ roomId: selectedRoomId, readOnly = false }) {
+  const theme = useTheme();
   const [room, setRoom] = useState(null);
   const [funds, setFunds] = useState([]);
   const [contributions, setContributions] = useState([]);
@@ -235,18 +238,61 @@ export default function FundPage({ roomId: selectedRoomId, readOnly = false }) {
       )}
 
       {room && (
-        <Paper variant="outlined" sx={{ p: 1.5, mb: 3, borderRadius: 3 }}>
-          <TextField
-            fullWidth
-            size="small"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search plans, members, or payments"
-            inputProps={{ "aria-label": "Search plans, members, or payments" }}
-            InputProps={{
-              startAdornment: <SearchIcon color="action" sx={{ mr: 1 }} />,
+        <Paper
+          sx={{
+            p: { xs: 1.5, sm: 2 },
+            mt: 2.5,
+            mb: 2,
+            borderRadius: 2,
+            backgroundColor: theme.palette.background.paper,
+            borderColor: theme.palette.divider,
+          }}
+          variant="outlined"
+        >
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", lg: "row" },
+              justifyContent: "space-between",
+              alignItems: { xs: "stretch", lg: "center" },
+              gap: 1.25,
+              width: "100%",
             }}
-          />
+          >
+            <TextField
+              variant="outlined"
+              placeholder="Search plans, members, or payments..."
+              size="small"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              inputProps={{ "aria-label": "Search plans, members, or payments" }}
+              sx={{
+                width: { xs: "100%", lg: 320 },
+                maxWidth: { lg: 380 },
+                flex: { lg: 1 },
+                "& .MuiOutlinedInput-root": {
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  "& fieldset": { borderColor: theme.palette.divider },
+                  "&:hover fieldset": {
+                    borderColor: theme.palette.text.secondary,
+                  },
+                },
+                "& .MuiInputBase-input::placeholder": {
+                  color: theme.palette.text.secondary,
+                  opacity: 1,
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Box>
         </Paper>
       )}
 

@@ -119,3 +119,51 @@ test("assignOfficerRoomMembership validates room, prevents unintended duplicate 
   assert.ok(queries.some((entry) => entry.sql.includes("UPDATE room_member")));
   assert.ok(queries.some((entry) => entry.sql.includes("UPDATE student s")));
 });
+
+test("assignOfficerRoomMembership allows same position in different sections (batchId) and skips demotion on edit", async () => {
+  const adminReq = { user: { is_super_admin: true } };
+  const queries = [];
+  const sectionScopedConnection = {
+    query: async (sql, params) => {
+      queries.push({ sql, params });
+      if (sql.includes("FROM room r")) {
+        return [[{ room_id: 5, room_name: "CCS" }]];
+      }
+      if (sql.includes("FROM room_member rm") && sql.includes("s.batch_id <=> ?")) {
+        // Only batch 1 has a Secretary; batch 2 has none.
+        const [, , batchId] = params;
+        return batchId === 1 ? [[{ member_id: 22, first_name: "Ana", last_name: "Cruz" }]] : [[]];
+      }
+      return [{ affectedRows: 1 }];
+    },
+  };
+
+  // Adding Secretary in batch 2 inside the same room should succeed without conflict or demotion.
+  const otherSectionResult = await assignOfficerRoomMembership(
+    sectionScopedConnection,
+    adminReq,
+    { roomId: 5, studentId: 30, position: "Secretary", batchId: 2, confirmReplace: false },
+  );
+  assert.equal(otherSectionResult.ok, true);
+  assert.ok(!queries.some((entry) => entry.sql.includes("UPDATE room_member")));
+
+  // Adding Secretary in batch 1 (same section) should require replacement confirmation.
+  const sameSectionConflict = await assignOfficerRoomMembership(
+    sectionScopedConnection,
+    adminReq,
+    { roomId: 5, studentId: 31, position: "Secretary", batchId: 1, confirmReplace: false },
+  );
+  assert.equal(sameSectionConflict.status, 409);
+  assert.equal(sameSectionConflict.requiresConfirmation, true);
+
+  // Editing an existing officer with skipConflictCheck should update room_member without demoting anyone.
+  queries.length = 0;
+  const editResult = await assignOfficerRoomMembership(
+    sectionScopedConnection,
+    adminReq,
+    { roomId: 5, studentId: 22, position: "Secretary", batchId: 1, skipConflictCheck: true },
+  );
+  assert.equal(editResult.ok, true);
+  assert.ok(!queries.some((entry) => entry.sql.includes("UPDATE room_member")));
+  assert.ok(queries.some((entry) => entry.sql.includes("INSERT INTO room_member")));
+});

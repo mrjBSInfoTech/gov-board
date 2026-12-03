@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Checkbox,
@@ -76,22 +75,85 @@ const ROLE_PERMISSIONS = {
 
 const POSITION_OPTIONS = [
   "Mayor",
-  "Vice Mayor",
+  "Vice-Mayor",
   "Secretary",
   "Treasurer",
   "Auditor",
-  "Peace Officer",
-  "P.R.O.",
-  "Representative",
+  "P.I.O.",
+  "Protocol Officer",
 ];
 
-function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
+const normalizeText = (value) => String(value ?? "").trim().toLowerCase();
+
+function AccountForm({
+  open,
+  handleClose,
+  selectedAccount,
+  existingOfficers = [],
+  onSubmit,
+}) {
   const isEdit = Boolean(selectedAccount);
   const [formData, setFormData] = useState(emptyForm);
+  const [requiresConfirmation, setRequiresConfirmation] = useState(false);
+  const [confirmationMessage, setConfirmationMessage] = useState("");
+  const [confirmReplaceChecked, setConfirmReplaceChecked] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
+
+  const currentAccountId = Number(
+    selectedAccount?.officer_id ?? selectedAccount?.student_id ?? selectedAccount?.id ?? 0,
+  );
+
+  const conflictingOfficer = useMemo(() => {
+    if (isEdit) return null;
+
+    const position = normalizeText(formData.position);
+    const year = normalizeText(formData.year);
+    const section = normalizeText(formData.section);
+    if (!position || !year || !section) return null;
+
+    return (
+      existingOfficers.find((officer) => {
+        const officerId = Number(
+          officer.officer_id ?? officer.student_id ?? officer.id ?? 0,
+        );
+        if (currentAccountId && officerId === currentAccountId) return false;
+        return (
+          normalizeText(officer.position) === position &&
+          normalizeText(officer.year) === year &&
+          normalizeText(officer.section) === section
+        );
+      }) || null
+    );
+  }, [
+    currentAccountId,
+    existingOfficers,
+    formData.position,
+    formData.section,
+    formData.year,
+    isEdit,
+  ]);
+
+  const hasReplacementConflict =
+    !isEdit && (Boolean(conflictingOfficer) || requiresConfirmation);
+
+  const conflictWarningText = useMemo(() => {
+    if (conflictingOfficer) {
+      const holderName =
+        `${conflictingOfficer.first_name || ""} ${conflictingOfficer.last_name || ""}`.trim() ||
+        "An existing officer";
+      return `${holderName} is already assigned as ${toText(formData.position).trim()} for Year ${toText(formData.year).trim()} - Section ${toText(formData.section).trim()}. Replacing them will demote the old officer to a regular student.`;
+    }
+    return confirmationMessage;
+  }, [
+    confirmationMessage,
+    conflictingOfficer,
+    formData.position,
+    formData.section,
+    formData.year,
+  ]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,6 +176,9 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
     } else {
       setFormData(emptyForm);
     }
+    setRequiresConfirmation(false);
+    setConfirmationMessage("");
+    setConfirmReplaceChecked(false);
     setError("");
     setShowPassword(false);
     setShowConfirm(false);
@@ -121,8 +186,10 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
 
   const handleKeyDown = (event) => {
     if (event.key === "Enter") {
+      if (loading) return;
+      if (hasReplacementConflict && !confirmReplaceChecked) return;
       event.preventDefault();
-      handleSubmit();
+      handleSubmit(hasReplacementConflict);
     }
   };
 
@@ -167,10 +234,15 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
       ...prev,
       [name]: value,
     }));
+    if (["position", "year", "section"].includes(name)) {
+      setRequiresConfirmation(false);
+      setConfirmationMessage("");
+      setConfirmReplaceChecked(false);
+    }
     setError("");
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (confirmReplace = false) => {
     const studentNumber = toText(formData.student_number).trim();
     const firstName = toText(formData.first_name).trim();
     const lastName = toText(formData.last_name).trim();
@@ -225,16 +297,25 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         can_edit: formData.can_edit,
         can_delete: formData.can_delete,
         can_moderate: formData.can_moderate,
+        confirmReplace: !isEdit && confirmReplace === true,
       };
       if (password) payload.password = password;
 
       await onSubmit(payload);
     } catch (submitError) {
+      const responseData = submitError.response?.data;
       const errorMsg =
-        submitError.response?.data?.message ||
+        responseData?.message ||
         submitError.message ||
         "Unable to save officer account.";
-      setError(errorMsg);
+      if (!isEdit && responseData?.requiresConfirmation) {
+        setRequiresConfirmation(true);
+        setConfirmationMessage(errorMsg);
+        setConfirmReplaceChecked(false);
+        setError("");
+      } else {
+        setError(errorMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -298,30 +379,28 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
           />
 
           {/* Position */}
-          <Autocomplete
-            freeSolo
-            options={POSITION_OPTIONS}
-            value={formData.position}
-            onInputChange={(event, newInputValue) => {
-              setFormData((prev) => ({ ...prev, position: newInputValue }));
-              setError("");
-            }}
-            onChange={(event, newValue) => {
-              setFormData((prev) => ({ ...prev, position: newValue || "" }));
-              setError("");
-            }}
-            disabled={loading}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Position"
-                name="position"
-                required
-                size="small"
-                placeholder="Select or type position"
-              />
-            )}
-          />
+          <FormControl fullWidth size="small" required disabled={loading}>
+            <InputLabel id="officer-account-position-label">Position</InputLabel>
+            <Select
+              labelId="officer-account-position-label"
+              name="position"
+              value={formData.position}
+              label="Position"
+              onChange={handleChange}
+            >
+              {formData.position &&
+                !POSITION_OPTIONS.includes(formData.position) && (
+                  <MenuItem value={formData.position}>
+                    {formData.position}
+                  </MenuItem>
+                )}
+              {POSITION_OPTIONS.map((position) => (
+                <MenuItem key={position} value={position}>
+                  {position}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
 
           {/* Year & Section Row */}
           <Box
@@ -352,6 +431,35 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
               placeholder="e.g. A"
             />
           </Box>
+
+          {hasReplacementConflict && (
+            <Alert severity="warning">
+              <Stack spacing={1}>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                  {conflictWarningText}
+                </Typography>
+                <FormControlLabel
+                  sx={{ m: 0 }}
+                  control={
+                    <Checkbox
+                      checked={confirmReplaceChecked}
+                      onChange={(event) =>
+                        setConfirmReplaceChecked(event.target.checked)
+                      }
+                      disabled={loading}
+                      size="small"
+                      color="warning"
+                    />
+                  }
+                  label={
+                    <Typography variant="body2">
+                      Yes, I want to replace the old officer
+                    </Typography>
+                  }
+                />
+              </Stack>
+            </Alert>
+          )}
 
           {/* Role */}
           <FormControl fullWidth size="small" disabled={loading}>
@@ -503,15 +611,27 @@ function AccountForm({ open, handleClose, selectedAccount, onSubmit }) {
         <Button onClick={handleClose} color="inherit" disabled={loading}>
           Cancel
         </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          color="primary"
-          disabled={loading}
-          startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
-        >
-          {isEdit ? "Update Account" : "Create Account"}
-        </Button>
+        {hasReplacementConflict ? (
+          <Button
+            onClick={() => handleSubmit(true)}
+            variant="contained"
+            color="warning"
+            disabled={loading || !confirmReplaceChecked}
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
+          >
+            Replace Old Officer
+          </Button>
+        ) : (
+          <Button
+            onClick={() => handleSubmit(false)}
+            variant="contained"
+            color="primary"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
+          >
+            {isEdit ? "Update Officer" : "Create Officer"}
+          </Button>
+        )}
       </DialogActions>
     </Dialog>
   );

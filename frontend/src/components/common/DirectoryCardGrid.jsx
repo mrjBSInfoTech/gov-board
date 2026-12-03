@@ -6,6 +6,7 @@ import {
   Card,
   CardContent,
   Chip,
+  Divider,
   IconButton,
   Menu,
   MenuItem,
@@ -26,7 +27,10 @@ export default function DirectoryCardGrid({
   getAccentColor,
   getSubtitle,
   getChip,
+  getTopBadge,
   getSecondaryLine,
+  renderFooterActions,
+  listAriaLabel,
   canEdit = false,
   canDelete = false,
   onViewDetails,
@@ -50,6 +54,8 @@ export default function DirectoryCardGrid({
 
   return (
     <Box
+      role={listAriaLabel ? "list" : undefined}
+      aria-label={listAriaLabel}
       sx={{
         display: "grid",
         gridTemplateColumns: {
@@ -75,11 +81,14 @@ export default function DirectoryCardGrid({
         const accentColor = getAccentColor?.(item, theme) || theme.palette.primary.main;
         const subtitle = getSubtitle?.(item) || item.student_number || "No student number";
         const chip = getChip?.(item, theme);
+        const topBadge = getTopBadge ? getTopBadge(item, theme) : null;
         const secondaryLine = getSecondaryLine?.(item);
+        const footerActions = renderFooterActions?.(item);
 
         return (
           <Card
             key={itemKey}
+            role={listAriaLabel ? "listitem" : undefined}
             sx={{
               overflow: "hidden",
               minWidth: 0,
@@ -126,23 +135,49 @@ export default function DirectoryCardGrid({
               >
                 {initials}
               </Avatar>
-              {item.college && (
+              {topBadge ? (
                 <Chip
                   size="small"
-                  label={item.college}
+                  icon={topBadge.icon}
+                  label={topBadge.label}
+                  title={topBadge.title}
                   sx={{
                     position: "absolute",
                     top: 10,
                     right: 10,
-                    height: 20,
+                    height: 22,
                     fontSize: 10,
                     fontWeight: 700,
-                    bgcolor: theme.palette.background.paper,
-                    color: theme.palette.text.primary,
+                    bgcolor: topBadge.backgroundColor || theme.palette.background.paper,
+                    color: topBadge.color || theme.palette.text.primary,
                     border: "1px solid",
-                    borderColor: "divider",
+                    borderColor: topBadge.borderColor || "divider",
+                    "& .MuiChip-icon": {
+                      fontSize: 13,
+                      color: topBadge.color || "inherit",
+                      ml: 0.5,
+                    },
                   }}
                 />
+              ) : (
+                item.college && (
+                  <Chip
+                    size="small"
+                    label={item.college}
+                    sx={{
+                      position: "absolute",
+                      top: 10,
+                      right: 10,
+                      height: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      bgcolor: theme.palette.background.paper,
+                      color: theme.palette.text.primary,
+                      border: "1px solid",
+                      borderColor: "divider",
+                    }}
+                  />
+                )
               )}
             </Box>
 
@@ -255,6 +290,25 @@ export default function DirectoryCardGrid({
               >
                 View Details
               </Button>
+
+              {footerActions && (
+                <>
+                  <Divider sx={{ my: 1.25 }} />
+                  <Box
+                    role="group"
+                    aria-label={`Moderation actions for ${fullName}`}
+                    sx={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "flex-end",
+                      flexWrap: "wrap",
+                      gap: 0.5,
+                    }}
+                  >
+                    {footerActions}
+                  </Box>
+                </>
+              )}
 
               {showMenu && (
                 <Menu

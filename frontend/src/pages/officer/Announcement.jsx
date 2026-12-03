@@ -21,6 +21,7 @@ import {
 import AddIcon from "@mui/icons-material/Add";
 import SearchIcon from "@mui/icons-material/Search";
 import CampaignIcon from "@mui/icons-material/Campaign";
+import { useTheme } from "@mui/material/styles";
 
 import AnnouncementCard from "../../components/officer/Announcement/AnnouncementCard";
 import AnnouncementForm from "../../components/officer/Announcement/AnnouncementForm";
@@ -51,6 +52,7 @@ function SlideTransition(props) {
 }
 
 export default function AnnouncementPage({ governancePage = false, readOnly = false }) {
+  const theme = useTheme();
   const { roomId: routeRoomId } = useParams();
   const isRoomHub = Boolean(routeRoomId);
   const roomIdFromRoute = Number(routeRoomId);
@@ -589,29 +591,59 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
 
       {hasCurrentRoom && !roomContextLoading && (
         <Paper
-          elevation={0}
           sx={{
-            p: 2,
-            mb: 3,
-            borderRadius: 3,
-            border: "1px solid rgba(0, 0, 0, 0.08)",
-            bgcolor: "background.paper",
+            p: { xs: 1.5, sm: 2 },
+            mt: 2.5,
+            mb: 2,
+            borderRadius: 2,
+            backgroundColor: theme.palette.background.paper,
+            borderColor: theme.palette.divider,
           }}
+          variant="outlined"
         >
-          <TextField
-            fullWidth
-            placeholder="Search announcements..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon color="action" />
-                </InputAdornment>
-              ),
+          <Box
+            sx={{
+              display: "flex",
+              flexDirection: { xs: "column", lg: "row" },
+              justifyContent: "space-between",
+              alignItems: { xs: "stretch", lg: "center" },
+              gap: 1.25,
+              width: "100%",
             }}
-            size="small"
-          />
+          >
+            <TextField
+              variant="outlined"
+              placeholder="Search announcements..."
+              size="small"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              sx={{
+                width: { xs: "100%", lg: 320 },
+                maxWidth: { lg: 380 },
+                flex: { lg: 1 },
+                "& .MuiOutlinedInput-root": {
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  "& fieldset": { borderColor: theme.palette.divider },
+                  "&:hover fieldset": {
+                    borderColor: theme.palette.text.secondary,
+                  },
+                },
+                "& .MuiInputBase-input::placeholder": {
+                  color: theme.palette.text.secondary,
+                  opacity: 1,
+                },
+              }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <SearchIcon fontSize="small" />
+                  </InputAdornment>
+                ),
+              }}
+            />
+          </Box>
         </Paper>
       )}
 

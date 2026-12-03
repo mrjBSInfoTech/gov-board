@@ -276,6 +276,7 @@ export const adminLightTheme = createTheme(lightTheme, {
 
 export const adminDarkTheme = createTheme(darkTheme, {
   palette: {
+    mode: "dark",
     primary: { main: "#2dd4bf", light: "#5eead4", dark: "#0f766e" },
     background: {
       default: "#101820",
@@ -285,9 +286,84 @@ export const adminDarkTheme = createTheme(darkTheme, {
       header: "#0d171f",
       footer: "#0d171f",
     },
-    text: { primary: "#edf7f7", secondary: "#a9b9bf", disabled: "#6f8189" },
+    text: {
+      primary: "#edf7f7",
+      secondary: "#a9b9bf",
+      disabled: "#6f8189",
+      sidebar: "#e2eff1",
+    },
     divider: "#2b3a43",
   },
   typography: adminLightTheme.typography,
-  components: adminLightTheme.components,
+  components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        html: { backgroundColor: "#101820", colorScheme: "dark" },
+        body: { backgroundColor: "#101820", colorScheme: "dark" },
+      },
+    },
+    MuiButton: {
+      styleOverrides: {
+        root: {
+          minHeight: 40,
+          borderRadius: 8,
+          boxShadow: "none",
+          "&:hover": { boxShadow: "none" },
+        },
+      },
+    },
+    MuiCard: {
+      styleOverrides: {
+        root: {
+          borderRadius: 12,
+          border: "1px solid #2b3a43",
+          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.28)",
+        },
+      },
+    },
+    MuiPaper: {
+      styleOverrides: {
+        root: { backgroundImage: "none" },
+        outlined: { borderColor: "#2b3a43" },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: { borderColor: "#24323c" },
+        head: {
+          backgroundColor: "#141f27",
+          color: "#a9b9bf",
+          fontSize: "0.72rem",
+          fontWeight: 700,
+          letterSpacing: "0.06em",
+          textTransform: "uppercase",
+        },
+      },
+    },
+    MuiTableRow: {
+      styleOverrides: {
+        root: {
+          "&:last-child td": { borderBottom: 0 },
+          "&:hover": { backgroundColor: "#1d2b36 !important" },
+        },
+      },
+    },
+    MuiTextField: {
+      defaultProps: { size: "small" },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          border: "1px solid #2b3a43",
+          borderRadius: 14,
+          boxShadow: "0 20px 60px rgba(0, 0, 0, 0.45)",
+        },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        root: { borderRadius: 8 },
+      },
+    },
+  },
 });

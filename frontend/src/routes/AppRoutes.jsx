@@ -1,6 +1,7 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 import { HelmetProvider } from "react-helmet-async";
-import { CssBaseline, ThemeProvider, createTheme } from "@mui/material";
+import { CssBaseline, ThemeProvider } from "@mui/material";
+import { adminDarkTheme } from "../theme/customTheme";
 
 // Layouts
 import AdminLayout from "../layouts/AdminLayout";
@@ -40,7 +41,7 @@ import OfficerAnnouncement from "../pages/officer/Announcement";
 import OfficerAccount from "../pages/officer/Account";
 import OfficerGovernanceSection from "../pages/officer/GovernanceSection";
 
-const theme = createTheme();
+const theme = adminDarkTheme;
 
 export default function AppRoutes() {
   return (

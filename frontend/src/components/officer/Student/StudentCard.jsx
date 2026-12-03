@@ -1,15 +1,10 @@
-import {
-  Avatar,
-  Box,
-  Card,
-  CardContent,
-  Chip,
-  Divider,
-  Stack,
-  Typography,
-} from "@mui/material";
+import { useState } from "react";
+import { Box, Typography } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
+import SchoolOutlinedIcon from "@mui/icons-material/SchoolOutlined";
 import VolumeOffIcon from "@mui/icons-material/VolumeOff";
+import DirectoryCardGrid from "../../common/DirectoryCardGrid";
+import DirectoryInfoDialog from "../../common/DirectoryInfoDialog";
 
 const formatMutedUntil = (mutedUntil) => {
   if (!mutedUntil) return "";
@@ -22,6 +17,9 @@ export default function StudentCard({
   renderActions,
   emptyMessage = "No room members found.",
 }) {
+  const [selectedMember, setSelectedMember] = useState(null);
+  const [infoOpen, setInfoOpen] = useState(false);
+
   if (!members.length) {
     return (
       <Box
@@ -40,168 +38,134 @@ export default function StudentCard({
     );
   }
 
+  const selectedIsOfficer = selectedMember?.member_type === "Officer";
+  const selectedMutedUntil = formatMutedUntil(selectedMember?.muted_until);
+
   return (
-    <Box
-      role="list"
-      aria-label="Room members"
-      sx={{
-        display: "grid",
-        gridTemplateColumns: {
-          xs: "minmax(0, 1fr)",
-          sm: "repeat(2, minmax(0, 1fr))",
-          lg: "repeat(3, minmax(0, 1fr))",
-          xl: "repeat(4, minmax(0, 1fr))",
-        },
-        gap: 2,
-        minWidth: 0,
-      }}
-    >
-      {members.map((member) => {
-        const fullName =
-          `${member.first_name || ""} ${member.last_name || ""}`.trim() ||
-          "Room member";
-        const initials =
-          `${member.first_name?.[0] || ""}${member.last_name?.[0] || ""}`.toUpperCase() ||
-          "?";
-        const isMuted = Boolean(member.muted_until);
-        const mutedUntil = formatMutedUntil(member.muted_until);
-        const isOfficer = member.member_type === "Officer";
-        const actions = renderActions?.(member);
+    <>
+      <DirectoryCardGrid
+        items={members}
+        listAriaLabel="Room members"
+        getKey={(member) => `${member.member_type}-${member.id}`}
+        getAccentColor={(member, theme) =>
+          member.member_type === "Officer" ? theme.palette.primary.main : "#2563eb"
+        }
+        getSubtitle={(member) => member.student_number || "No student number"}
+        getChip={(member, theme) => {
+          const isOfficer = member.member_type === "Officer";
+          const isDark = theme.palette.mode === "dark";
+          if (isOfficer) {
+            return {
+              label: member.position || "Officer",
+              color: theme.palette.success.main,
+              backgroundColor: isDark ? "rgba(34, 197, 94, 0.16)" : "#dcfce7",
+            };
+          }
+          return {
+            label: member.member_type || "Student",
+            color: isDark ? "#60a5fa" : "#2563eb",
+            backgroundColor: isDark ? "rgba(59, 130, 246, 0.16)" : "#eff6ff",
+          };
+        }}
+        getTopBadge={(member, theme) => {
+          const isMuted = Boolean(member.muted_until);
+          const mutedUntil = formatMutedUntil(member.muted_until);
+          const isDark = theme.palette.mode === "dark";
 
-        return (
-          <Card
-            key={`${member.member_type}-${member.id}`}
-            role="listitem"
-            variant="outlined"
-            sx={{
-              minWidth: 0,
-              height: "100%",
-              borderRadius: 2.5,
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <CardContent
-              sx={{
-                p: 2,
-                "&:last-child": { pb: 2 },
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-              }}
-            >
-              <Stack direction="row" spacing={1.5} alignItems="center">
-                <Avatar
-                  aria-hidden="true"
-                  sx={{
-                    width: 48,
-                    height: 48,
-                    bgcolor: isOfficer ? "secondary.main" : "primary.main",
-                    fontWeight: 700,
-                  }}
-                >
-                  {initials}
-                </Avatar>
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography
-                    variant="subtitle1"
-                    fontWeight={700}
-                    noWrap
-                    title={fullName}
-                  >
-                    {fullName}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" noWrap>
-                    {member.student_number || "No student number"}
-                  </Typography>
-                </Box>
-              </Stack>
+          if (isMuted) {
+            return {
+              label: "Muted",
+              title: mutedUntil ? `Muted until ${mutedUntil}` : "Muted",
+              icon: <VolumeOffIcon />,
+              color: isDark ? theme.palette.warning.light : theme.palette.warning.dark,
+              backgroundColor: isDark ? "rgba(245, 158, 11, 0.16)" : "#fffbeb",
+              borderColor: isDark
+                ? "rgba(245, 158, 11, 0.35)"
+                : theme.palette.warning.light,
+            };
+          }
 
-              <Stack
-                direction="row"
-                spacing={0.75}
-                useFlexGap
-                flexWrap="wrap"
-                sx={{ mt: 1.5 }}
-              >
-                <Chip
-                  size="small"
-                  label={member.member_type || "Member"}
-                  color={isOfficer ? "secondary" : "primary"}
-                  variant="outlined"
-                />
-                {member.position && (
-                  <Chip size="small" label={member.position} variant="outlined" />
-                )}
-                {isMuted && (
-                  <Chip
-                    size="small"
-                    icon={<VolumeOffIcon />}
-                    label={mutedUntil ? `Muted until ${mutedUntil}` : "Muted"}
-                    color="warning"
-                    variant="outlined"
-                    sx={{
-                      maxWidth: "100%",
-                      height: "auto",
-                      "& .MuiChip-label": {
-                        display: "block",
-                        whiteSpace: "normal",
-                        py: 0.4,
-                      },
-                    }}
-                  />
-                )}
-                {!isMuted && (
-                  <Chip
-                    size="small"
-                    icon={<CheckCircleOutlineIcon />}
-                    label="Active"
-                    color="success"
-                    variant="outlined"
-                  />
-                )}
-              </Stack>
+          return {
+            label: "Active",
+            icon: <CheckCircleOutlineIcon />,
+            color: isDark ? theme.palette.success.light : theme.palette.success.dark,
+            backgroundColor: isDark ? "rgba(34, 197, 94, 0.16)" : "#f0fdf4",
+            borderColor: isDark
+              ? "rgba(34, 197, 94, 0.35)"
+              : theme.palette.success.light,
+          };
+        }}
+        getSecondaryLine={(member) => {
+          const isMuted = Boolean(member.muted_until);
+          const mutedUntil = formatMutedUntil(member.muted_until);
+          const academicLine = [
+            member.year && member.section
+              ? `Year ${member.year} - ${member.section}`
+              : member.year
+                ? `Year ${member.year}`
+                : member.section
+                  ? `Section ${member.section}`
+                  : "",
+          ]
+            .filter(Boolean)
+            .join(" • ");
 
-              <Stack spacing={0.75} sx={{ mt: 1.5, flex: 1 }}>
-                {member.year && (
-                  <Typography variant="body2" color="text.secondary">
-                    Year: {member.year}
-                  </Typography>
-                )}
-                {member.section && (
-                  <Typography variant="body2" color="text.secondary">
-                    Section: {member.section}
-                  </Typography>
-                )}
-                {!member.year && !member.section && !member.position && (
-                  <Typography variant="body2" color="text.secondary">
-                    No additional membership details
-                  </Typography>
-                )}
-              </Stack>
+          if (isMuted && mutedUntil) {
+            return academicLine
+              ? `${academicLine} • Muted until ${mutedUntil}`
+              : `Muted until ${mutedUntil}`;
+          }
 
-              {actions && (
-                <>
-                  <Divider sx={{ my: 1.5 }} />
-                  <Box
-                    role="group"
-                    aria-label={`Moderation actions for ${fullName}`}
-                    sx={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "flex-end",
-                      flexWrap: "wrap",
-                      gap: 0.5,
-                    }}
-                  >
-                    {actions}
-                  </Box>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        );
-      })}
-    </Box>
+          return academicLine || "No additional membership details";
+        }}
+        onViewDetails={(member) => {
+          setSelectedMember(member);
+          setInfoOpen(true);
+        }}
+        renderFooterActions={renderActions}
+      />
+
+      <DirectoryInfoDialog
+        open={infoOpen}
+        onClose={() => setInfoOpen(false)}
+        title={selectedIsOfficer ? "Officer Information" : "Student Information"}
+        icon={
+          <SchoolOutlinedIcon
+            sx={{ color: selectedIsOfficer ? "primary.main" : "#2563eb", fontSize: 20 }}
+          />
+        }
+        record={selectedMember}
+        badgeLabel={
+          selectedIsOfficer
+            ? selectedMember?.position || "Officer"
+            : selectedMember?.member_type || "Student"
+        }
+        accentColor={selectedIsOfficer ? undefined : "#2563eb"}
+        fields={
+          selectedMember
+            ? [
+                {
+                  label: "Name",
+                  value: `${selectedMember.first_name || "N/A"} ${selectedMember.last_name || ""}`.trim(),
+                },
+                { label: "Student Number", value: selectedMember.student_number },
+                { label: "Member Type", value: selectedMember.member_type || "Student" },
+                { label: "Position", value: selectedMember.position || "Student" },
+                { label: "Year", value: selectedMember.year },
+                { label: "Section", value: selectedMember.section },
+                {
+                  label: "Status",
+                  value: selectedMember.muted_until
+                    ? selectedMutedUntil
+                      ? `Muted until ${selectedMutedUntil}`
+                      : "Muted"
+                    : "Active",
+                  fullWidth: true,
+                },
+              ]
+            : []
+        }
+      />
+    </>
   );
 }

@@ -27,8 +27,8 @@ import FolderSpecialIcon from "@mui/icons-material/FolderSpecial";
 import HomeWorkIcon from "@mui/icons-material/HomeWork";
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
 import ExitToAppIcon from "@mui/icons-material/ExitToApp";
-import { adminLightTheme } from "../theme/customTheme";
-import Nexus from "../assets/react.svg";
+import { adminDarkTheme } from "../theme/customTheme";
+import GovBoard from "../assets/GovBoardLogo.png";
 import { logoutUser } from "../api/student/studentAuthenticationAPI";
 import { clearAuthData } from "../../utils/auth";
 import { recordStudentLogout } from "../api/student/auditLogAPI";
@@ -142,9 +142,19 @@ export default function StudentLayout() {
           alignItems: "center",
           backgroundColor: "rgba(45, 212, 191, 0.14)",
           border: "1px solid rgba(94, 234, 212, 0.35)",
+          overflow: "hidden",
         }}
       >
-        <img src={Nexus} alt="logo" style={{ width: 30, height: 30 }} />
+        <img
+          src={GovBoard}
+          alt="GovBoard logo"
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            transform: "translateY(4%) scale(2.1)",
+          }}
+        />
       </Box>
     ),
     title: (
@@ -165,7 +175,7 @@ export default function StudentLayout() {
         p: 1.75,
         borderTop: "1px solid rgba(148, 163, 184, 0.2)",
         backgroundColor: "rgba(13, 23, 31, 0.45)",
-        color: adminLightTheme.palette.text.sidebar,
+        color: adminDarkTheme.palette.text.sidebar,
         mt: "auto",
       }}
     >
@@ -211,7 +221,7 @@ export default function StudentLayout() {
   );
 
   return (
-    <ThemeProvider theme={adminLightTheme}>
+    <ThemeProvider theme={adminDarkTheme}>
       <CssBaseline />
       <AppProvider
         navigation={navigation}
@@ -223,7 +233,7 @@ export default function StudentLayout() {
             role: "Student",
           },
         }}
-        theme={adminLightTheme}
+        theme={adminDarkTheme}
         disableCollapsibleSidebar
       >
         <Dialog
@@ -250,16 +260,16 @@ export default function StudentLayout() {
         <MuiDashboardLayout
           slots={{ sidebarFooter: SidebarFooter }}
           sx={{
-            backgroundColor: adminLightTheme.palette.background.default,
+            backgroundColor: adminDarkTheme.palette.background.default,
             "& .MuiDrawer-paper": {
-              backgroundColor: adminLightTheme.palette.background.sidebar,
-              color: adminLightTheme.palette.text.sidebar,
+              backgroundColor: adminDarkTheme.palette.background.sidebar,
+              color: adminDarkTheme.palette.text.sidebar,
               borderRight: "1px solid rgba(148, 163, 184, 0.13)",
-              borderTop: `3px solid ${adminLightTheme.palette.primary.light}`,
+              borderTop: `3px solid ${adminDarkTheme.palette.primary.light}`,
               boxShadow: "8px 0 30px rgba(3, 10, 15, 0.18)",
             },
             "& .MuiAppBar-root": {
-              backgroundColor: adminLightTheme.palette.background.header,
+              backgroundColor: adminDarkTheme.palette.background.header,
               borderBottom: "1px solid rgba(148, 163, 184, 0.16)",
               boxShadow: "0 8px 24px rgba(3, 10, 15, 0.16)",
             },

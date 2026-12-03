@@ -15,11 +15,14 @@ import {
   MenuItem,
   Paper,
   Select,
+  Slide,
+  Snackbar,
   TextField,
   Tooltip,
   Typography,
 } from "@mui/material";
 import IconButton from "@mui/material/IconButton";
+import { useTheme } from "@mui/material/styles";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import PersonRemoveAlt1Icon from "@mui/icons-material/PersonRemoveAlt1";
 import SearchIcon from "@mui/icons-material/Search";
@@ -104,11 +107,18 @@ const getActions = (actorPosition, member, actorId) => {
   };
 };
 
+function SlideTransition(props) {
+  return <Slide {...props} direction="up" />;
+}
+
 export default function Moderate({ roomId, position }) {
+  const theme = useTheme();
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
-  const [notice, setNotice] = useState("");
+  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  const [snackbarMessage, setSnackbarMessage] = useState("");
+  const [snackbarSeverity, setSnackbarSeverity] = useState("success");
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedType, setSelectedType] = useState("All");
   const [pendingAction, setPendingAction] = useState(null);
@@ -120,6 +130,28 @@ export default function Moderate({ roomId, position }) {
   const [saving, setSaving] = useState(false);
   const actorId = Number(localStorage.getItem("officer_officer_id"));
   const memberRequestId = useRef(0);
+
+  const showSnackbar = useCallback((message, severity = "success") => {
+    setSnackbarMessage(message);
+    setSnackbarSeverity(severity);
+    setSnackbarOpen(true);
+  }, []);
+
+  const closeSnackbar = (event, reason) => {
+    if (reason === "clickaway") return;
+    setSnackbarOpen(false);
+  };
+
+  const getSeverityColor = (severity) => {
+    switch (severity) {
+      case "success":
+        return "success.main";
+      case "error":
+        return "error.main";
+      default:
+        return "primary.main";
+    }
+  };
 
   const loadMembers = useCallback(async () => {
     const requestId = ++memberRequestId.current;
@@ -147,7 +179,6 @@ export default function Moderate({ roomId, position }) {
     setPromotePosition("");
     setPromoteError("");
     setRequiresConfirmation(false);
-    setNotice("");
     void loadMembers();
     return () => {
       memberRequestId.current += 1;
@@ -214,16 +245,18 @@ export default function Moderate({ roomId, position }) {
       }
       setPendingAction(null);
       setSelectedMember(null);
-      setNotice(result.message);
+      showSnackbar(result.message || "Room member updated.", "success");
       await loadMembers();
     } catch (error) {
-      setErrorMessage(error.message || "Unable to update room member.");
+      const msg = error.message || "Unable to update room member.";
+      setErrorMessage(msg);
+      showSnackbar(msg, "error");
     } finally {
       setSaving(false);
     }
   };
 
-  const runPromotion = async () => {
+  const runPromotion = async (confirmReplace = requiresConfirmation) => {
     if (!selectedMember || !promotePosition) return;
     setSaving(true);
     try {
@@ -231,10 +264,10 @@ export default function Moderate({ roomId, position }) {
         roomId,
         selectedMember.id,
         promotePosition,
-        requiresConfirmation,
+        confirmReplace === true,
       );
       closePromotion();
-      setNotice(result.message);
+      showSnackbar(result.message || "Member promoted.", "success");
       await loadMembers();
     } catch (error) {
       const responseData = error?.response?.data;
@@ -257,165 +290,206 @@ export default function Moderate({ roomId, position }) {
   }
 
   return (
-    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1600, mx: "auto" }}>
+    <Box sx={{ p: { xs: 2, sm: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>Moderate</title>
       </Helmet>
 
-      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
-        <Typography
-          variant="h4"
-          sx={{
-            fontWeight: 800,
-            fontSize: { xs: "1.5rem", sm: "2rem" },
-            mb: 0.75,
-          }}
-        >
-          Moderate
-        </Typography>
-        <Typography variant="body1" color="text.secondary">
-          Manage all students and officers in this room.
-        </Typography>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: { xs: "stretch", sm: "center" },
+          flexDirection: { xs: "column", sm: "row" },
+          gap: 2,
+          mb: 2,
+        }}
+      >
+        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+          <Typography
+            variant="h4"
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: "1.5rem", sm: "2rem" },
+              mb: 0.75,
+            }}
+          >
+            Moderate
+          </Typography>
+          <Typography variant="body1" color="text.secondary">
+            Manage all students and officers in this room.
+          </Typography>
+        </Box>
       </Box>
 
-      {errorMessage && (
-        <Alert
-          severity="error"
-          sx={{ mb: 2 }}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => void loadMembers()}
-              disabled={loading}
-            >
-              Retry
-            </Button>
-          }
-        >
-          {errorMessage}
-        </Alert>
-      )}
-      {notice && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setNotice("")}>
-          {notice}
-        </Alert>
-      )}
-
       {!loading && !errorMessage && (
-        <Box
-          component="section"
-          aria-label="Room membership summary"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "minmax(0, 1fr)",
-              sm: "repeat(3, minmax(0, 1fr))",
-            },
-            gap: 1.5,
-            mb: 3,
-          }}
-        >
-          {[
-            { label: "Room members", value: memberCounts.total },
-            { label: "Officers", value: memberCounts.officers },
-            { label: "Currently muted", value: memberCounts.muted },
-          ].map((item) => (
-            <Paper
-              key={item.label}
-              variant="outlined"
-              sx={{ p: 2, borderRadius: 2 }}
-            >
-              <Typography variant="body2" color="text.secondary">
-                {item.label}
-              </Typography>
-              <Typography variant="h5" fontWeight={700} sx={{ mt: 0.5 }}>
-                {item.value}
-              </Typography>
-            </Paper>
-          ))}
-        </Box>
+        <Typography color="text.secondary" sx={{ mb: 2 }} aria-live="polite">
+          Showing {filteredMembers.length} of {members.length} members (
+          {memberCounts.officers} officers, {memberCounts.muted} muted).
+        </Typography>
       )}
 
-      <Box
+      <Paper
         component="section"
         aria-label="Search and filter room members"
         sx={{
-          display: "flex",
-          gap: 1.5,
-          mb: 2,
-          flexDirection: { xs: "column", sm: "row" },
-          alignItems: { xs: "stretch", sm: "center" },
+          p: { xs: 1.5, sm: 2 },
+          mt: 2.5,
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
         }}
+        variant="outlined"
       >
-        <TextField
-          fullWidth
-          size="small"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          label="Search members"
-          placeholder="Search by name or number"
-          inputProps={{ "aria-label": "Search members by name or number" }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
-          }}
-          sx={{ maxWidth: { sm: 420 } }}
-        />
-        <FormControl size="small" sx={{ minWidth: 170 }}>
-          <InputLabel id="member-type-filter-label">Member type</InputLabel>
-          <Select
-            labelId="member-type-filter-label"
-            value={selectedType}
-            onChange={(event) => setSelectedType(event.target.value)}
-            label="Member type"
-          >
-            {memberTypeOptions.map((type) => (
-              <MenuItem key={type} value={type}>
-                {type === "All" ? "All Members" : type}
-              </MenuItem>
-            ))}
-          </Select>
-        </FormControl>
-      </Box>
-
-      {loading ? (
         <Box
-          role="status"
-          aria-live="polite"
           sx={{
             display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 1.5,
-            py: 6,
+            flexDirection: { xs: "column", lg: "row" },
+            justifyContent: "space-between",
+            alignItems: { xs: "stretch", lg: "center" },
+            gap: 1.25,
+            width: "100%",
           }}
         >
-          <CircularProgress size={24} />
-          <Typography color="text.secondary">Loading room members...</Typography>
-        </Box>
-      ) : errorMessage && members.length === 0 ? null : (
-        <>
-          {!errorMessage && (
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{ mb: 1.5 }}
-              aria-live="polite"
+          <TextField
+            variant="outlined"
+            placeholder="Search members by name, number, position, or section..."
+            size="small"
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            inputProps={{ "aria-label": "Search members by name or number" }}
+            sx={{
+              width: { xs: "100%", lg: 280 },
+              maxWidth: { lg: 360 },
+              flex: { lg: 1 },
+              "& .MuiOutlinedInput-root": {
+                color: theme.palette.text.primary,
+                backgroundColor: theme.palette.background.default,
+                borderRadius: 1.5,
+                "& fieldset": { borderColor: theme.palette.divider },
+                "&:hover fieldset": {
+                  borderColor: theme.palette.text.secondary,
+                },
+              },
+              "& .MuiInputBase-input::placeholder": {
+                color: theme.palette.text.secondary,
+                opacity: 1,
+              },
+            }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 1,
+              flexWrap: "wrap",
+              justifyContent: { xs: "stretch", lg: "flex-end" },
+              width: { xs: "100%", lg: "auto" },
+            }}
+          >
+            <FormControl
+              size="small"
+              sx={{
+                minWidth: { xs: "100%", sm: 160 },
+                width: { xs: "100%", sm: "auto" },
+              }}
             >
-              Showing {filteredMembers.length} of {members.length} members
+              <Select
+                value={selectedType}
+                onChange={(event) => setSelectedType(event.target.value)}
+                aria-label="Member type"
+                sx={{
+                  fontSize: 12,
+                  color: theme.palette.text.primary,
+                  backgroundColor: theme.palette.background.default,
+                  borderRadius: 1.5,
+                  ".MuiOutlinedInput-notchedOutline": {
+                    borderColor: theme.palette.divider,
+                  },
+                }}
+              >
+                {memberTypeOptions.map((type) => (
+                  <MenuItem key={type} value={type}>
+                    {type === "All" ? "All Members" : type}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+          </Box>
+        </Box>
+      </Paper>
+
+      <Paper
+        variant="outlined"
+        sx={{
+          mt: 2,
+          p: { xs: 2, sm: 3 },
+          borderRadius: 2,
+          backgroundColor: theme.palette.background.paper,
+          borderColor: theme.palette.divider,
+        }}
+      >
+        {loading ? (
+          <Box
+            role="status"
+            aria-live="polite"
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 1.5,
+              py: 6,
+            }}
+          >
+            <CircularProgress size={24} />
+            <Typography color="text.secondary">Loading room members...</Typography>
+          </Box>
+        ) : errorMessage && members.length === 0 ? (
+          <Alert
+            severity="error"
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                onClick={() => void loadMembers()}
+                disabled={loading}
+              >
+                Retry
+              </Button>
+            }
+          >
+            {errorMessage}
+          </Alert>
+        ) : filteredMembers.length === 0 ? (
+          <Box sx={{ textAlign: "center", py: 6 }}>
+            <Typography color="text.secondary">
+              {members.length
+                ? "No members match these filters."
+                : "No students or officers found in this room."}
             </Typography>
-          )}
+            {members.length > 0 && (
+              <Button
+                sx={{ mt: 2, minHeight: 40 }}
+                onClick={() => {
+                  setSearchTerm("");
+                  setSelectedType("All");
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </Box>
+        ) : (
           <StudentCard
             members={filteredMembers}
-            emptyMessage={
-              members.length
-                ? "No members match these filters."
-                : "No students or officers found in this room."
-            }
             renderActions={(member) => {
               const actions = getActions(position, member, actorId);
               if (
@@ -504,19 +578,8 @@ export default function Moderate({ roomId, position }) {
               );
             }}
           />
-          {filteredMembers.length === 0 && members.length > 0 && (
-            <Button
-              sx={{ mt: 2, minHeight: 44 }}
-              onClick={() => {
-                setSearchTerm("");
-                setSelectedType("All");
-              }}
-            >
-              Clear filters
-            </Button>
-          )}
-        </>
-      )}
+        )}
+      </Paper>
 
       <StudentPromoteDialog
         open={Boolean(selectedMember?.promotionPositions)}
@@ -529,6 +592,9 @@ export default function Moderate({ roomId, position }) {
         saving={saving}
         error={promoteError}
         requiresConfirmation={requiresConfirmation}
+        existingOfficers={members.filter(
+          (member) => member.member_type === "Officer",
+        )}
         positionOptions={selectedMember?.promotionPositions || []}
       />
 
@@ -593,6 +659,30 @@ export default function Moderate({ roomId, position }) {
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Snackbar
+        open={snackbarOpen}
+        autoHideDuration={3000}
+        onClose={closeSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        TransitionComponent={SlideTransition}
+      >
+        <Alert
+          onClose={closeSnackbar}
+          severity={snackbarSeverity}
+          variant="filled"
+          sx={{
+            width: "100%",
+            backgroundColor: getSeverityColor(snackbarSeverity),
+            color: "#fff",
+            "& .MuiAlert-icon": {
+              color: "#fff",
+            },
+          }}
+        >
+          {snackbarMessage}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

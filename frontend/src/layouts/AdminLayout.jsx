@@ -17,8 +17,8 @@ import Slide from "@mui/material/Slide";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { Stack, Avatar, Typography, IconButton } from "@mui/material";
 import { ThemeProvider, CssBaseline } from "@mui/material";
-import { adminLightTheme } from "../theme/customTheme";
-import Nexus from "../assets/react.svg";
+import { adminDarkTheme } from "../theme/customTheme";
+import GovBoard from "../assets/GovBoardLogo.png";
 import { clearAuthData } from "../../utils/auth";
 import { recordAdminLogout } from "../api/admin/auditLogAPI";
 import { API_BASE_URL } from "../api/apiBaseURL";
@@ -250,9 +250,19 @@ export default function AdminLayout() {
           backgroundColor: "rgba(45, 212, 191, 0.14)",
           border: "1px solid rgba(94, 234, 212, 0.35)",
           boxShadow: "0 5px 16px rgba(45, 212, 191, 0.14)",
+          overflow: "hidden",
         }}
       >
-        <img src={Nexus} alt="logo" style={{ width: 30, height: 30 }} />
+        <img
+          src={GovBoard}
+          alt="GovBoard logo"
+          style={{
+            width: "100%",
+            height: "100%",
+            objectFit: "contain",
+            transform: "translateY(4%) scale(2.1)",
+          }}
+        />
       </Box>
     ),
     title: (
@@ -365,7 +375,7 @@ export default function AdminLayout() {
     </Box>
   );
 
-  const theme = adminLightTheme;
+  const theme = adminDarkTheme;
 
   return (
     <ThemeProvider theme={theme}>

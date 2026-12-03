@@ -28,7 +28,7 @@ import {
   VisibilityOff,
 } from "@mui/icons-material";
 import { loginUser } from "../../api/admin/adminAuthenticationAPI";
-import Icon from "../../assets/react.svg";
+import GovBoardLogo from "../../assets/GovBoardLogo.png";
 import { clearAuthData, setToken } from "../../../utils/auth";
 
 function SlideTransition(props) {
@@ -76,11 +76,11 @@ const Login = () => {
   const getSeverityColor = (severity) => {
     switch (severity) {
       case "success":
-        return "success.light";
+        return "success.main";
       case "error":
-        return "error.light";
+        return "error.main";
       default:
-        return "primary.light";
+        return "primary.main";
     }
   };
 
@@ -135,7 +135,9 @@ const Login = () => {
         alignItems: "center",
         minHeight: "100vh",
         padding: "20px",
-        background: "#374151",
+        backgroundColor: theme.palette.background.default,
+        backgroundImage:
+          "radial-gradient(circle at top, rgba(45, 212, 191, 0.12), transparent 52%)",
         overflowY: "auto",
       }}
     >
@@ -144,14 +146,17 @@ const Login = () => {
       </Helmet>
 
       <Paper
-        elevation={24}
+        elevation={0}
         sx={{
-          backgroundColor: "white",
+          backgroundColor: theme.palette.background.paper,
           padding: isMobile ? "25px 20px" : "40px 35px",
           borderRadius: "20px",
           width: "100%",
           maxWidth: "450px",
-          boxShadow: "0px 15px 40px rgba(0, 0, 0, 0.2)",
+          border: "1px solid",
+          borderColor: theme.palette.divider,
+          borderTop: `3px solid ${theme.palette.primary.main}`,
+          boxShadow: "0px 20px 50px rgba(3, 10, 15, 0.45)",
           position: "relative",
           overflow: "hidden",
         }}
@@ -160,14 +165,23 @@ const Login = () => {
           sx={{
             display: "flex",
             justifyContent: "center",
+            alignItems: "center",
             mb: 2,
+            height: 68,
+            overflow: "hidden",
           }}
         >
           <Box
             component="img"
-            src={Icon}
-            alt="ArtMatch"
-            sx={{ height: 50, width: "auto" }}
+            src={GovBoardLogo}
+            alt="GovBoard"
+            sx={{
+              height: 112,
+              width: "auto",
+              objectFit: "contain",
+              display: "block",
+              transform: "translateY(4%)",
+            }}
           />
         </Box>
 
@@ -176,8 +190,8 @@ const Login = () => {
           align="center"
           gutterBottom
           sx={{
-            fontWeight: "600",
-            color: "#333",
+            fontWeight: 700,
+            color: theme.palette.text.primary,
             mb: 3,
             fontSize: { xs: "1.2rem", sm: "1.4rem" },
           }}
@@ -190,8 +204,8 @@ const Login = () => {
             <Typography
               variant="body1"
               sx={{
-                fontWeight: "600",
-                color: "#444",
+                fontWeight: 600,
+                color: theme.palette.text.secondary,
                 mb: 0.75,
                 ml: 0.5,
                 fontSize: "0.95rem",
@@ -208,16 +222,17 @@ const Login = () => {
               onChange={handleModuleChange}
               sx={{
                 borderRadius: "10px",
-                backgroundColor: "#f8f9fa",
+                backgroundColor: theme.palette.background.default,
+                color: theme.palette.text.primary,
                 fontSize: "0.95rem",
                 "& .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#e0e0e0",
+                  borderColor: theme.palette.divider,
                 },
                 "&:hover .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#466ABE",
+                  borderColor: theme.palette.text.secondary,
                 },
                 "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                  borderColor: "#466ABE",
+                  borderColor: theme.palette.primary.main,
                   borderWidth: "2px",
                 },
               }}
@@ -231,8 +246,8 @@ const Login = () => {
             <Typography
               variant="body1"
               sx={{
-                fontWeight: "600",
-                color: "#444",
+                fontWeight: 600,
+                color: theme.palette.text.secondary,
                 mb: 0.75,
                 ml: 0.5,
                 fontSize: "0.95rem",
@@ -251,22 +266,27 @@ const Login = () => {
                 startAdornment: (
                   <InputAdornment position="start">
                     <PersonIcon
-                      sx={{ color: "#374151", fontSize: "1.25rem" }}
+                      sx={{ color: theme.palette.primary.main, fontSize: "1.25rem" }}
                     />
                   </InputAdornment>
                 ),
                 sx: {
                   borderRadius: "10px",
-                  backgroundColor: "#f8f9fa",
+                  backgroundColor: theme.palette.background.default,
+                  color: theme.palette.text.primary,
                   "& .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#e0e0e0",
+                    borderColor: theme.palette.divider,
                   },
                   "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#374151",
+                    borderColor: theme.palette.text.secondary,
                   },
                   "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#374151",
+                    borderColor: theme.palette.primary.main,
                     borderWidth: "2px",
+                  },
+                  "& .MuiInputBase-input::placeholder": {
+                    color: theme.palette.text.disabled,
+                    opacity: 1,
                   },
                   fontSize: "0.95rem",
                 },
@@ -278,8 +298,8 @@ const Login = () => {
             <Typography
               variant="body1"
               sx={{
-                fontWeight: "600",
-                color: "#444",
+                fontWeight: 600,
+                color: theme.palette.text.secondary,
                 mb: 0.75,
                 ml: 0.5,
                 fontSize: "0.95rem",
@@ -298,21 +318,41 @@ const Login = () => {
               InputProps={{
                 startAdornment: (
                   <InputAdornment position="start">
-                    <LockIcon sx={{ color: "#374151", fontSize: "1.25rem" }} />
+                    <LockIcon
+                      sx={{ color: theme.palette.primary.main, fontSize: "1.25rem" }}
+                    />
+                  </InputAdornment>
+                ),
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      edge="end"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      sx={{ color: theme.palette.text.secondary }}
+                    >
+                      {showPassword ? <VisibilityOff fontSize="small" /> : <Visibility fontSize="small" />}
+                    </IconButton>
                   </InputAdornment>
                 ),
                 sx: {
                   borderRadius: "10px",
-                  backgroundColor: "#f8f9fa",
+                  backgroundColor: theme.palette.background.default,
+                  color: theme.palette.text.primary,
                   "& .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#e0e0e0",
+                    borderColor: theme.palette.divider,
                   },
                   "&:hover .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#374151",
+                    borderColor: theme.palette.text.secondary,
                   },
                   "&.Mui-focused .MuiOutlinedInput-notchedOutline": {
-                    borderColor: "#374151",
+                    borderColor: theme.palette.primary.main,
                     borderWidth: "2px",
+                  },
+                  "& .MuiInputBase-input::placeholder": {
+                    color: theme.palette.text.disabled,
+                    opacity: 1,
                   },
                   fontSize: "0.95rem",
                 },
@@ -326,19 +366,20 @@ const Login = () => {
             onClick={handleLogin}
             sx={{
               height: "48px",
-              fontWeight: "700",
+              fontWeight: 700,
               textTransform: "none",
               fontSize: "16px",
-              backgroundColor: "#374151",
+              backgroundColor: theme.palette.primary.main,
+              color: theme.palette.background.sidebar || "#0d171f",
               borderRadius: "10px",
               mt: 1.5,
               "&:hover": {
-                backgroundColor: "#1f2937",
+                backgroundColor: theme.palette.primary.light,
                 transform: "translateY(-1px)",
-                boxShadow: "0px 8px 15px rgba(55, 65, 81, 0.2)",
+                boxShadow: "0px 8px 20px rgba(45, 212, 191, 0.28)",
               },
               transition: "all 0.2s ease",
-              boxShadow: "0px 4px 10px rgba(55, 65, 81, 0.15)",
+              boxShadow: "0px 4px 12px rgba(45, 212, 191, 0.2)",
             }}
           >
             Login

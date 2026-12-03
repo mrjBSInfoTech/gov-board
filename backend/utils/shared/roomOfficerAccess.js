@@ -36,8 +36,10 @@ export async function assignOfficerRoomMembership(
     roomId,
     studentId,
     position,
+    batchId = null,
     previousRoomId = null,
     confirmReplace = false,
+    skipConflictCheck = false,
   },
 ) {
   const numericRoomId = Number(roomId);
@@ -58,32 +60,59 @@ export async function assignOfficerRoomMembership(
   }
 
   const cleanPosition = String(position ?? "").trim();
-  const [duplicates] = await connection.query(
-    `SELECT rm.member_id
-       FROM room_member rm
-      WHERE rm.room_id = ? AND rm.member_type = 'officer'
-        AND LOWER(TRIM(rm.position)) = LOWER(TRIM(?)) AND rm.member_id <> ?
-      LIMIT 1 FOR UPDATE`,
-    [numericRoomId, cleanPosition, studentId],
-  );
+  if (!skipConflictCheck) {
+    const hasBatchScope = batchId !== null && batchId !== undefined;
+    const duplicateSql = hasBatchScope
+      ? `SELECT rm.member_id, s.first_name, s.last_name
+           FROM room_member rm
+           INNER JOIN student s ON s.student_id = rm.member_id
+          WHERE rm.room_id = ? AND rm.member_type = 'officer'
+            AND LOWER(TRIM(rm.position)) = LOWER(TRIM(?))
+            AND s.batch_id <=> ?
+            AND rm.member_id <> ?
+          LIMIT 1 FOR UPDATE`
+      : `SELECT rm.member_id, s.first_name, s.last_name
+           FROM room_member rm
+           LEFT JOIN student s ON s.student_id = rm.member_id
+          WHERE rm.room_id = ? AND rm.member_type = 'officer'
+            AND LOWER(TRIM(rm.position)) = LOWER(TRIM(?)) AND rm.member_id <> ?
+          LIMIT 1 FOR UPDATE`;
+    const duplicateParams = hasBatchScope
+      ? [numericRoomId, cleanPosition, batchId, studentId]
+      : [numericRoomId, cleanPosition, studentId];
 
-  if (duplicates.length && !confirmReplace) {
-    return {
-      status: 409,
-      message: `There is already a ${cleanPosition} in ${rooms[0].room_name}. Confirm to replace that officer.`,
-      requiresConfirmation: true,
-    };
-  }
+    const [duplicates] = await connection.query(duplicateSql, duplicateParams);
 
-  if (duplicates.length) {
-    const previousHolderId = duplicates[0].member_id;
-    await connection.query(
-      `UPDATE room_member
-          SET member_type = 'student', position = 'Student'
-        WHERE room_id = ? AND member_id = ? AND member_type = 'officer'`,
-      [numericRoomId, previousHolderId],
-    );
-    await clearOrphanedOfficerStatus(connection, [previousHolderId]);
+    if (duplicates.length && !confirmReplace) {
+      const holder = duplicates[0];
+      const holderName = `${holder.first_name || ""} ${holder.last_name || ""}`.trim();
+      const holderText = holderName ? ` (${holderName})` : "";
+      return {
+        status: 409,
+        message: `There is already a ${cleanPosition}${holderText} in ${rooms[0].room_name}. Are you sure you want to replace the old officer?`,
+        requiresConfirmation: true,
+        existingOfficer: holderName
+          ? {
+              student_id: holder.member_id,
+              first_name: holder.first_name,
+              last_name: holder.last_name,
+              position: cleanPosition,
+              room_name: rooms[0].room_name,
+            }
+          : undefined,
+      };
+    }
+
+    if (duplicates.length) {
+      const previousHolderId = duplicates[0].member_id;
+      await connection.query(
+        `UPDATE room_member
+            SET member_type = 'student', position = 'Student'
+          WHERE room_id = ? AND member_id = ? AND member_type = 'officer'`,
+        [numericRoomId, previousHolderId],
+      );
+      await clearOrphanedOfficerStatus(connection, [previousHolderId]);
+    }
   }
 
   await connection.query(

@@ -1,17 +1,20 @@
-import React from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   FormControl,
+  FormControlLabel,
   InputLabel,
   MenuItem,
   Select,
   Slide,
+  Stack,
   Typography,
 } from "@mui/material";
 
@@ -29,6 +32,8 @@ const POSITION_OPTIONS = [
   "Protocol Officer",
 ];
 
+const normalizeText = (value) => String(value ?? "").trim().toLowerCase();
+
 function StudentPromoteDialog({
   open,
   handleClose,
@@ -38,10 +43,69 @@ function StudentPromoteDialog({
   onConfirm,
   error,
   requiresConfirmation = false,
+  existingOfficers = [],
   positionOptions = POSITION_OPTIONS,
   memberLabel = "Student",
   saving = false,
 }) {
+  const [confirmReplaceChecked, setConfirmReplaceChecked] = useState(false);
+
+  const selectedId = Number(
+    selectedStudent?.member_id ??
+      selectedStudent?.student_id ??
+      selectedStudent?.id ??
+      0,
+  );
+
+  const conflictingOfficer = useMemo(() => {
+    const position = normalizeText(selectedPosition);
+    if (!position) return null;
+
+    const targetYear = normalizeText(selectedStudent?.year);
+    const targetSection = normalizeText(selectedStudent?.section);
+
+    return (
+      existingOfficers.find((officer) => {
+        const officerId = Number(
+          officer.member_id ??
+            officer.officer_id ??
+            officer.student_id ??
+            officer.id ??
+            0,
+        );
+        if (selectedId && officerId === selectedId) return false;
+        if (normalizeText(officer.position) !== position) return false;
+
+        if (targetYear && targetSection) {
+          const officerYear = normalizeText(officer.year);
+          const officerSection = normalizeText(officer.section);
+          if (officerYear && officerSection) {
+            return officerYear === targetYear && officerSection === targetSection;
+          }
+        }
+        return true;
+      }) || null
+    );
+  }, [
+    existingOfficers,
+    selectedId,
+    selectedPosition,
+    selectedStudent?.section,
+    selectedStudent?.year,
+  ]);
+
+  const hasReplacementConflict =
+    Boolean(conflictingOfficer) || requiresConfirmation;
+
+  useEffect(() => {
+    setConfirmReplaceChecked(false);
+  }, [open, selectedPosition, selectedStudent]);
+
+  const holderName = conflictingOfficer
+    ? `${conflictingOfficer.first_name || ""} ${conflictingOfficer.last_name || ""}`.trim() ||
+      "Another officer"
+    : "";
+
   return (
     <Dialog
       open={open}
@@ -53,22 +117,20 @@ function StudentPromoteDialog({
       }}
     >
       <DialogTitle sx={{ fontWeight: "bold" }}>
-        {requiresConfirmation
-          ? "Confirm Promotion Replacement"
+        {hasReplacementConflict
+          ? "Replace Old Officer"
           : `Promote ${memberLabel}`}
       </DialogTitle>
 
       <DialogContent dividers sx={{ display: "grid", gap: 2 }}>
-        {requiresConfirmation ? (
-          <>
-            <Typography>
-              Are you sure you want to promote{" "}
-              <strong>
-                {selectedStudent?.first_name} {selectedStudent?.last_name}
-              </strong>{" "}
-              to <strong>{selectedPosition}</strong>?
-            </Typography>
-          </>
+        {requiresConfirmation && !conflictingOfficer ? (
+          <Typography>
+            Are you sure you want to promote{" "}
+            <strong>
+              {selectedStudent?.first_name} {selectedStudent?.last_name}
+            </strong>{" "}
+            to <strong>{selectedPosition}</strong>?
+          </Typography>
         ) : (
           <>
             <Typography>
@@ -97,7 +159,39 @@ function StudentPromoteDialog({
           </>
         )}
 
-        {error && (
+        {hasReplacementConflict && (
+          <Alert severity="warning">
+            <Stack spacing={1}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                {conflictingOfficer
+                  ? `${holderName} is already assigned as ${selectedPosition}. Replacing them will demote the old officer to a regular student.`
+                  : error ||
+                    `There is already a ${selectedPosition} assigned. Replacing them will demote the old officer to a regular student.`}
+              </Typography>
+              <FormControlLabel
+                sx={{ m: 0 }}
+                control={
+                  <Checkbox
+                    checked={confirmReplaceChecked}
+                    onChange={(event) =>
+                      setConfirmReplaceChecked(event.target.checked)
+                    }
+                    disabled={saving}
+                    size="small"
+                    color="warning"
+                  />
+                }
+                label={
+                  <Typography variant="body2">
+                    Yes, I want to replace the old officer
+                  </Typography>
+                }
+              />
+            </Stack>
+          </Alert>
+        )}
+
+        {error && !requiresConfirmation && (
           <Alert severity="error" sx={{ mt: 1 }}>
             {error}
           </Alert>
@@ -114,15 +208,19 @@ function StudentPromoteDialog({
           Cancel
         </Button>
         <Button
-          onClick={onConfirm}
-          color="success"
+          onClick={() => onConfirm(hasReplacementConflict)}
+          color={hasReplacementConflict ? "warning" : "success"}
           variant="contained"
-          disabled={!selectedPosition || saving}
+          disabled={
+            !selectedPosition ||
+            saving ||
+            (hasReplacementConflict && !confirmReplaceChecked)
+          }
         >
           {saving ? (
             <CircularProgress size={20} color="inherit" />
-          ) : requiresConfirmation ? (
-            "Confirm Replacement"
+          ) : hasReplacementConflict ? (
+            "Replace Old Officer"
           ) : (
             "Confirm Promotion"
           )}

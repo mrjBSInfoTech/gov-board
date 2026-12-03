@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
-  Alert,
-  Autocomplete,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -24,7 +22,6 @@ import {
 import MeetingRoomIcon from "@mui/icons-material/MeetingRoom";
 import RefreshIcon from "@mui/icons-material/Refresh";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { fetchColleges } from "../../../api/admin/roomAPI";
 
 const Transition = React.forwardRef(function Transition(props, ref) {
   return (
@@ -54,19 +51,27 @@ const generateCode = () => {
   return `${part1}-${part2}`;
 };
 
+const parseColleges = (value) =>
+  Array.from(
+    new Map(
+      String(value || "")
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .map((college) => [college.toLocaleLowerCase(), college]),
+    ).values(),
+  );
+
 function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
   const [form, setForm] = useState({
     room_number: "",
     room_name: "",
     description: "",
     all_colleges: true,
-    colleges: [],
+    collegesInput: "",
   });
   const [errors, setErrors] = useState({});
   const [copied, setCopied] = useState(false);
-  const [colleges, setColleges] = useState([]);
-  const [collegesLoading, setCollegesLoading] = useState(false);
-  const [collegesError, setCollegesError] = useState("");
 
   const isEdit = Boolean(selectedRoom);
 
@@ -82,7 +87,9 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
           room_name: selectedRoom.room_name || "",
           description: selectedRoom.description || "",
           all_colleges: Boolean(selectedRoom.all_colleges),
-          colleges: selectedRoom.colleges || [],
+          collegesInput: Array.isArray(selectedRoom.colleges)
+            ? selectedRoom.colleges.join(", ")
+            : "",
         });
       } else {
         setForm({
@@ -90,28 +97,11 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
           room_name: "",
           description: "",
           all_colleges: true,
-          colleges: [],
+          collegesInput: "",
         });
       }
       setErrors({});
       setCopied(false);
-
-      let active = true;
-      setCollegesLoading(true);
-      setCollegesError("");
-      fetchColleges()
-        .then((availableColleges) => {
-          if (active) setColleges(availableColleges);
-        })
-        .catch((error) => {
-          if (active) setCollegesError(error.message || "Unable to load colleges.");
-        })
-        .finally(() => {
-          if (active) setCollegesLoading(false);
-        });
-      return () => {
-        active = false;
-      };
     }
   }, [open, selectedRoom]);
 
@@ -129,12 +119,13 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
 
   const validate = () => {
     const newErrors = {};
+    const parsedColleges = parseColleges(form.collegesInput);
     if (!form.room_name.trim()) newErrors.room_name = "Room name is required";
     if (!form.description.trim()) {
       newErrors.description = "Room description is required";
     }
-    if (!form.all_colleges && !form.colleges.length) {
-      newErrors.colleges = "Select at least one college";
+    if (!form.all_colleges && !parsedColleges.length) {
+      newErrors.colleges = "Enter at least one college";
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -142,7 +133,7 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
 
   const handleKeyDown = (event) => {
     if (event.key === "Enter") {
-      if (event.target.closest(".MuiAutocomplete-root")) return;
+      if (event.target.tagName === "TEXTAREA") return;
       event.preventDefault();
       handleSubmit();
     }
@@ -160,7 +151,7 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
       room_name: form.room_name.trim(),
       description: form.description.trim(),
       all_colleges: form.all_colleges,
-      colleges: form.colleges,
+      colleges: form.all_colleges ? [] : parseColleges(form.collegesInput),
     });
   };
 
@@ -297,37 +288,27 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
               are displayed. Anyone with the room code can still join.
             </Typography>
             {!form.all_colleges && (
-              <>
-                {collegesError && <Alert severity="error">{collegesError}</Alert>}
-                <Autocomplete
-                  multiple
-                  freeSolo
-                  options={colleges}
-                  value={form.colleges}
-                  loading={collegesLoading}
-                  onChange={(_event, value) =>
-                    setForm((prev) => ({ ...prev, colleges: value }))
-                  }
-                  getOptionLabel={(option) => option}
-                  isOptionEqualToValue={(option, value) =>
-                    option.toLocaleLowerCase() === value.toLocaleLowerCase()
-                  }
-                  renderInput={(params) => (
-                    <TextField
-                      {...params}
-                      label="Colleges"
-                      placeholder="Type a college and press Enter"
-                      error={Boolean(errors.colleges || collegesError)}
-                      helperText={
-                        errors.colleges ||
-                        (collegesLoading
-                          ? "Loading suggestions…"
-                          : "Select a suggestion or type a college and press Enter. Use the same name as on member profiles.")
-                      }
-                    />
-                  )}
-                />
-              </>
+              <TextField
+                label="Colleges"
+                name="collegesInput"
+                placeholder="e.g. CCS, COE, CAS"
+                value={form.collegesInput}
+                onChange={(event) => {
+                  setForm((prev) => ({
+                    ...prev,
+                    collegesInput: event.target.value,
+                  }));
+                  setErrors((prev) => ({ ...prev, colleges: "" }));
+                }}
+                error={Boolean(errors.colleges)}
+                helperText={
+                  errors.colleges ||
+                  "Type college names separated by commas. Use the same name as on member profiles."
+                }
+                fullWidth
+                size="small"
+                sx={{ mt: 1.5 }}
+              />
             )}
           </FormControl>
         </Stack>

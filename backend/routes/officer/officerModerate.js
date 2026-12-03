@@ -49,7 +49,7 @@ const getRoomModerator = async (
 const getRoomTarget = async (connection, roomId, memberId, lock = false) => {
   const [rows] = await connection.query(
     `SELECT rm.member_id, rm.member_type, rm.position,
-            s.first_name, s.last_name, s.student_number
+            s.first_name, s.last_name, s.student_number, s.batch_id
        FROM room_member rm
        INNER JOIN student s ON s.student_id = rm.member_id
       WHERE rm.room_id = ? AND rm.member_id = ?
@@ -198,14 +198,17 @@ router.post("/:memberId/promote", authenticateOfficer, async (req, res) => {
          FROM room_member rm
          INNER JOIN student s ON s.student_id = rm.member_id
         WHERE rm.room_id = ? AND rm.member_type = 'officer'
-          AND rm.position = ? AND rm.member_id <> ?
+          AND rm.position = ? AND s.batch_id <=> ? AND rm.member_id <> ?
         LIMIT 1 FOR UPDATE`,
-      [ids.roomId, position, ids.memberId],
+      [ids.roomId, position, target.batch_id ?? null, ids.memberId],
     );
     if (duplicates.length && !confirmReplace) {
       await connection.rollback();
+      const holderName =
+        `${duplicates[0].first_name || ""} ${duplicates[0].last_name || ""}`.trim();
+      const holderText = holderName ? ` (${holderName})` : "";
       return res.status(409).json({
-        message: `There is already a ${position} in this room. Confirm to replace that officer.`,
+        message: `There is already a ${position}${holderText} in this room. Are you sure you want to replace the old officer?`,
         requiresConfirmation: true,
       });
     }

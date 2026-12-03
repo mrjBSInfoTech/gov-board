@@ -49,6 +49,62 @@ const resolveBatchId = async (connection, year, section) => {
   return result.insertId;
 };
 
+const findSectionPositionConflict = async (
+  connection,
+  req,
+  { position, year, section, college, excludeStudentId = 0 },
+) => {
+  const cleanPosition = String(position ?? "").trim();
+  const cleanYear = String(year ?? "").trim();
+  const cleanSection = String(section ?? "").trim();
+  const cleanCollege = String(college ?? "").trim();
+
+  if (!cleanPosition || !cleanYear || !cleanSection) {
+    return null;
+  }
+
+  const collegeFilter = getAdminCollegeFilter(req, "s.college");
+  const [rows] = await connection.query(
+    `SELECT s.student_id, s.first_name, s.last_name, s.position,
+            b.year_name AS year, b.section_name AS section
+       FROM student s
+       LEFT JOIN batch b ON b.batch_id = s.batch_id
+      WHERE s.role IS NOT NULL
+        AND LOWER(TRIM(s.position)) = LOWER(TRIM(?))
+        AND LOWER(TRIM(COALESCE(b.year_name, ''))) = LOWER(TRIM(?))
+        AND LOWER(TRIM(COALESCE(b.section_name, ''))) = LOWER(TRIM(?))
+        AND LOWER(TRIM(COALESCE(s.college, ''))) = LOWER(TRIM(?))
+        AND s.student_id <> ?${collegeFilter.sql}
+      LIMIT 1 FOR UPDATE`,
+    [
+      cleanPosition,
+      cleanYear,
+      cleanSection,
+      cleanCollege,
+      Number(excludeStudentId) || 0,
+      ...collegeFilter.params,
+    ],
+  );
+
+  return rows[0] || null;
+};
+
+const demoteReplacedOfficer = async (connection, studentId) => {
+  await connection.query(
+    `UPDATE student
+        SET position = 'Student', role = NULL,
+            can_add = 0, can_edit = 0, can_delete = 0, can_moderate = 0
+      WHERE student_id = ?`,
+    [studentId],
+  );
+  await connection.query(
+    `UPDATE room_member
+        SET member_type = 'student', position = 'Student'
+      WHERE member_id = ? AND member_type = 'officer'`,
+    [studentId],
+  );
+};
+
 const toBoolean = (value) =>
   value === true ||
   value === 1 ||
@@ -559,7 +615,46 @@ router.post("/", authenticateAdmin, async (req, res) => {
     await connection.beginTransaction();
     transactionStarted = true;
 
-    const batchId = await resolveBatchId(connection, year, section);
+    const cleanPosition = position.trim();
+    const cleanYear = String(year).trim();
+    const cleanSection = String(section).trim();
+    const shouldReplace = toBoolean(confirmReplace);
+
+    const existingSectionOfficer = await findSectionPositionConflict(
+      connection,
+      req,
+      {
+        position: cleanPosition,
+        year: cleanYear,
+        section: cleanSection,
+        college,
+      },
+    );
+    if (existingSectionOfficer && !shouldReplace) {
+      await connection.rollback();
+      transactionStarted = false;
+      const holderName =
+        `${existingSectionOfficer.first_name || ""} ${existingSectionOfficer.last_name || ""}`.trim() ||
+        "another officer";
+      return res.status(409).json({
+        message: `${holderName} is already assigned as ${cleanPosition} for Year ${cleanYear} - Section ${cleanSection}. Are you sure you want to replace the old officer?`,
+        requiresConfirmation: true,
+        existingOfficer: {
+          student_id: existingSectionOfficer.student_id,
+          first_name: existingSectionOfficer.first_name,
+          last_name: existingSectionOfficer.last_name,
+          position: existingSectionOfficer.position,
+          year: existingSectionOfficer.year,
+          section: existingSectionOfficer.section,
+        },
+      });
+    }
+
+    if (existingSectionOfficer && shouldReplace) {
+      await demoteReplacedOfficer(connection, existingSectionOfficer.student_id);
+    }
+
+    const batchId = await resolveBatchId(connection, cleanYear, cleanSection);
     const [result] = await connection.query(
       `INSERT INTO student (admin_id, student_number, email, position, college, course, batch_id, first_name, last_name, password, role, can_add, can_edit, can_delete, can_moderate, date_created)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
@@ -567,7 +662,7 @@ router.post("/", authenticateAdmin, async (req, res) => {
         req.user.admin_id,
         student_number.trim(),
         email,
-        position.trim(),
+        cleanPosition,
         college,
         course || null,
         batchId,
@@ -585,8 +680,9 @@ router.post("/", authenticateAdmin, async (req, res) => {
     const membershipResult = await assignOfficerRoomMembership(connection, req, {
       roomId,
       studentId: result.insertId,
-      position: position.trim(),
-      confirmReplace: toBoolean(confirmReplace),
+      position: cleanPosition,
+      batchId,
+      confirmReplace: shouldReplace,
     });
     if (!membershipResult.ok) {
       await connection.rollback();
@@ -595,6 +691,9 @@ router.post("/", authenticateAdmin, async (req, res) => {
         message: membershipResult.message,
         ...(membershipResult.requiresConfirmation
           ? { requiresConfirmation: true }
+          : {}),
+        ...(membershipResult.existingOfficer
+          ? { existingOfficer: membershipResult.existingOfficer }
           : {}),
       });
     }
@@ -650,7 +749,6 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     can_moderate,
     room_id,
     previous_room_id,
-    confirmReplace = false,
   } = req.body;
   const college = resolveAdminCollege(req, requestedCollege);
   const course = typeof requestedCourse === "string" ? requestedCourse.trim() : "";
@@ -686,8 +784,34 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
     const connection = db.promise();
     await connection.beginTransaction();
 
+    const cleanPosition = position.trim();
+    const cleanYear = String(year).trim();
+    const cleanSection = String(section).trim();
+
+    const existingSectionOfficer = await findSectionPositionConflict(
+      connection,
+      req,
+      {
+        position: cleanPosition,
+        year: cleanYear,
+        section: cleanSection,
+        college,
+        excludeStudentId: Number(id),
+      },
+    );
+    if (existingSectionOfficer) {
+      await connection.rollback();
+      const holderName =
+        `${existingSectionOfficer.first_name || ""} ${existingSectionOfficer.last_name || ""}`.trim() ||
+        "another officer";
+      return res.status(409).json({
+        message: `${holderName} is already assigned as ${cleanPosition} for Year ${cleanYear} - Section ${cleanSection}. Choose a different position or section.`,
+        requiresConfirmation: false,
+      });
+    }
+
     const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
-    const batchId = await resolveBatchId(connection, year, section);
+    const batchId = await resolveBatchId(connection, cleanYear, cleanSection);
 
     const permissions = rolePermissions(role || "officer", {
       can_add,
@@ -704,7 +828,7 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
       ? [
           student_number.trim(),
           email,
-          position.trim(),
+          cleanPosition,
           college,
           course || null,
           batchId,
@@ -722,7 +846,7 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
       : [
           student_number.trim(),
           email,
-          position.trim(),
+          cleanPosition,
           college,
           course || null,
           batchId,
@@ -749,9 +873,11 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
       const membershipResult = await assignOfficerRoomMembership(connection, req, {
         roomId: Number(room_id),
         studentId: Number(id),
-        position: position.trim(),
+        position: cleanPosition,
+        batchId,
         previousRoomId: previous_room_id ? Number(previous_room_id) : null,
-        confirmReplace: toBoolean(confirmReplace),
+        confirmReplace: false,
+        skipConflictCheck: true,
       });
       if (!membershipResult.ok) {
         await connection.rollback();
@@ -759,6 +885,9 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
           message: membershipResult.message,
           ...(membershipResult.requiresConfirmation
             ? { requiresConfirmation: true }
+            : {}),
+          ...(membershipResult.existingOfficer
+            ? { existingOfficer: membershipResult.existingOfficer }
             : {}),
         });
       }
@@ -768,7 +897,7 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
         `UPDATE room_member
             SET position = ?
           WHERE member_id = ? AND member_type = 'officer'`,
-        [position.trim(), id],
+        [cleanPosition, id],
       );
     }
 
