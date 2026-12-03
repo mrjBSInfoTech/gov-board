@@ -13,6 +13,7 @@ import {
   InputAdornment,
   InputLabel,
   MenuItem,
+  Paper,
   Select,
   TextField,
   Tooltip,
@@ -25,7 +26,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import VolumeOffIcon from "@mui/icons-material/VolumeOff";
 import VolumeUpIcon from "@mui/icons-material/VolumeUp";
-import PeopleCardList from "../../components/common/PeopleCardList";
+import StudentCard from "../../components/officer/Student/StudentCard";
 import { Navigate } from "react-router-dom";
 import { canAccessGovernanceSection } from "../../utils/governanceAccess";
 import StudentPromoteDialog from "../../components/admin/Student/StudentPromoteDialog";
@@ -129,6 +130,7 @@ export default function Moderate({ roomId, position }) {
       if (requestId === memberRequestId.current) setMembers(roomMembers);
     } catch (error) {
       if (requestId === memberRequestId.current) {
+        setMembers([]);
         setErrorMessage(error.message || "Unable to load room members.");
       }
     } finally {
@@ -138,6 +140,14 @@ export default function Moderate({ roomId, position }) {
 
   useEffect(() => {
     setMembers([]);
+    setSearchTerm("");
+    setSelectedType("All");
+    setPendingAction(null);
+    setSelectedMember(null);
+    setPromotePosition("");
+    setPromoteError("");
+    setRequiresConfirmation(false);
+    setNotice("");
     void loadMembers();
     return () => {
       memberRequestId.current += 1;
@@ -159,6 +169,15 @@ export default function Moderate({ roomId, position }) {
       return matchesType && (!keyword || searchString.includes(keyword));
     });
   }, [members, searchTerm, selectedType]);
+
+  const memberCounts = useMemo(
+    () => ({
+      total: members.length,
+      officers: members.filter((member) => member.member_type === "Officer").length,
+      muted: members.filter((member) => Boolean(member.muted_until)).length,
+    }),
+    [members],
+  );
 
   const closePromotion = () => {
     setSelectedMember(null);
@@ -238,7 +257,7 @@ export default function Moderate({ roomId, position }) {
   }
 
   return (
-    <Box sx={{ p: 3 }}>
+    <Box sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1600, mx: "auto" }}>
       <Helmet titleTemplate="%s - GovBoard">
         <title>Moderate</title>
       </Helmet>
@@ -260,7 +279,20 @@ export default function Moderate({ roomId, position }) {
       </Box>
 
       {errorMessage && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setErrorMessage("")}>
+        <Alert
+          severity="error"
+          sx={{ mb: 2 }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => void loadMembers()}
+              disabled={loading}
+            >
+              Retry
+            </Button>
+          }
+        >
           {errorMessage}
         </Alert>
       )}
@@ -270,153 +302,220 @@ export default function Moderate({ roomId, position }) {
         </Alert>
       )}
 
-      {!loading && (
+      {!loading && !errorMessage && (
         <Box
+          component="section"
+          aria-label="Room membership summary"
           sx={{
-            display: "flex",
-            gap: 2,
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr)",
+              sm: "repeat(3, minmax(0, 1fr))",
+            },
+            gap: 1.5,
             mb: 3,
-            flexDirection: { xs: "column", sm: "row" },
-            alignItems: { xs: "stretch", sm: "center" },
           }}
         >
-          <TextField
-            fullWidth
-            size="small"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search by name or number"
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-            sx={{ maxWidth: { sm: 360 } }}
-          />
-          <FormControl size="small" sx={{ minWidth: 170 }}>
-            <Select
-              value={selectedType}
-              onChange={(event) => setSelectedType(event.target.value)}
-              aria-label="Filter members by type"
+          {[
+            { label: "Room members", value: memberCounts.total },
+            { label: "Officers", value: memberCounts.officers },
+            { label: "Currently muted", value: memberCounts.muted },
+          ].map((item) => (
+            <Paper
+              key={item.label}
+              variant="outlined"
+              sx={{ p: 2, borderRadius: 2 }}
             >
-              {memberTypeOptions.map((type) => (
-                <MenuItem key={type} value={type}>
-                  {type === "All" ? "All Members" : type}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
+              <Typography variant="body2" color="text.secondary">
+                {item.label}
+              </Typography>
+              <Typography variant="h5" fontWeight={700} sx={{ mt: 0.5 }}>
+                {item.value}
+              </Typography>
+            </Paper>
+          ))}
         </Box>
       )}
 
-      {loading ? (
-        <Box sx={{ display: "flex", justifyContent: "center", py: 6 }}>
-          <CircularProgress />
-        </Box>
-      ) : (
-        <PeopleCardList
-          items={filteredMembers}
-          rowKey={(member) => `${member.member_type}-${member.id}`}
-          emptyMessage="No students or officers found in this room."
-          columns={[
-            { label: "Type", key: "member_type" },
-            {
-              label: "Name",
-              render: (member) =>
-                `${member.first_name} ${member.last_name}`,
-            },
-            { label: "Student Number", key: "student_number" },
-            { label: "Position", key: "position" },
-            { label: "Year", key: "year" },
-            { label: "Section", key: "section" },
-            {
-              label: "Mute Status",
-              render: (member) => (member.muted_until ? "Muted" : "-"),
-            },
-            {
-              label: "Muted Until",
-              render: (member) =>
-                member.muted_until
-                  ? new Date(member.muted_until).toLocaleString()
-                  : "-",
-            },
-          ]}
-          renderActions={(member) => {
-            const actions = getActions(position, member, actorId);
-            return (
-              <>
-                {actions.canPromote && (
-                  <Tooltip title="Promote">
-                    <IconButton
-                      aria-label={`Promote ${member.first_name} ${member.last_name}`}
-                      onClick={() =>
-                        startPromotion(member, actions.promotionPositions)
-                      }
-                    >
-                      <TrendingUpIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {actions.canDemote && (
-                  <Tooltip title="Demote to student">
-                    <IconButton
-                      aria-label={`Demote ${member.first_name} ${member.last_name}`}
-                      onClick={() => {
-                        setSelectedMember(member);
-                        setPendingAction("demote");
-                      }}
-                    >
-                      <PersonRemoveAlt1Icon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {actions.canMute && (
-                  <Tooltip title="Mute">
-                    <IconButton
-                      aria-label={`Mute ${member.first_name} ${member.last_name}`}
-                      onClick={() => {
-                        setSelectedMember(member);
-                        setMuteDuration(30);
-                        setPendingAction("mute");
-                      }}
-                    >
-                      <VolumeOffIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {actions.canUnmute && (
-                  <Tooltip title="Unmute">
-                    <IconButton
-                      aria-label={`Unmute ${member.first_name} ${member.last_name}`}
-                      onClick={() => {
-                        setSelectedMember(member);
-                        setPendingAction("unmute");
-                      }}
-                    >
-                      <VolumeUpIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {actions.canKick && (
-                  <Tooltip title="Kick from room">
-                    <IconButton
-                      color="error"
-                      aria-label={`Kick ${member.first_name} ${member.last_name}`}
-                      onClick={() => {
-                        setSelectedMember(member);
-                        setPendingAction("kick");
-                      }}
-                    >
-                      <DeleteOutlineIcon />
-                    </IconButton>
-                  </Tooltip>
-                )}
-              </>
-            );
+      <Box
+        component="section"
+        aria-label="Search and filter room members"
+        sx={{
+          display: "flex",
+          gap: 1.5,
+          mb: 2,
+          flexDirection: { xs: "column", sm: "row" },
+          alignItems: { xs: "stretch", sm: "center" },
+        }}
+      >
+        <TextField
+          fullWidth
+          size="small"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          label="Search members"
+          placeholder="Search by name or number"
+          inputProps={{ "aria-label": "Search members by name or number" }}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" />
+              </InputAdornment>
+            ),
           }}
+          sx={{ maxWidth: { sm: 420 } }}
         />
+        <FormControl size="small" sx={{ minWidth: 170 }}>
+          <InputLabel id="member-type-filter-label">Member type</InputLabel>
+          <Select
+            labelId="member-type-filter-label"
+            value={selectedType}
+            onChange={(event) => setSelectedType(event.target.value)}
+            label="Member type"
+          >
+            {memberTypeOptions.map((type) => (
+              <MenuItem key={type} value={type}>
+                {type === "All" ? "All Members" : type}
+              </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </Box>
+
+      {loading ? (
+        <Box
+          role="status"
+          aria-live="polite"
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 1.5,
+            py: 6,
+          }}
+        >
+          <CircularProgress size={24} />
+          <Typography color="text.secondary">Loading room members...</Typography>
+        </Box>
+      ) : errorMessage && members.length === 0 ? null : (
+        <>
+          {!errorMessage && (
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mb: 1.5 }}
+              aria-live="polite"
+            >
+              Showing {filteredMembers.length} of {members.length} members
+            </Typography>
+          )}
+          <StudentCard
+            members={filteredMembers}
+            emptyMessage={
+              members.length
+                ? "No members match these filters."
+                : "No students or officers found in this room."
+            }
+            renderActions={(member) => {
+              const actions = getActions(position, member, actorId);
+              if (
+                !actions.canPromote &&
+                !actions.canDemote &&
+                !actions.canMute &&
+                !actions.canUnmute &&
+                !actions.canKick
+              ) {
+                return null;
+              }
+              return (
+                <>
+                  {actions.canPromote && (
+                    <Tooltip title="Promote">
+                      <IconButton
+                        aria-label={`Promote ${member.first_name} ${member.last_name}`}
+                        sx={{ width: 44, height: 44 }}
+                        onClick={() =>
+                          startPromotion(member, actions.promotionPositions)
+                        }
+                      >
+                        <TrendingUpIcon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  {actions.canDemote && (
+                    <Tooltip title="Demote to student">
+                      <IconButton
+                        aria-label={`Demote ${member.first_name} ${member.last_name}`}
+                        sx={{ width: 44, height: 44 }}
+                        onClick={() => {
+                          setSelectedMember(member);
+                          setPendingAction("demote");
+                        }}
+                      >
+                        <PersonRemoveAlt1Icon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  {actions.canMute && (
+                    <Tooltip title="Mute">
+                      <IconButton
+                        aria-label={`Mute ${member.first_name} ${member.last_name}`}
+                        sx={{ width: 44, height: 44 }}
+                        onClick={() => {
+                          setSelectedMember(member);
+                          setMuteDuration(30);
+                          setPendingAction("mute");
+                        }}
+                      >
+                        <VolumeOffIcon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  {actions.canUnmute && (
+                    <Tooltip title="Unmute">
+                      <IconButton
+                        aria-label={`Unmute ${member.first_name} ${member.last_name}`}
+                        sx={{ width: 44, height: 44 }}
+                        onClick={() => {
+                          setSelectedMember(member);
+                          setPendingAction("unmute");
+                        }}
+                      >
+                        <VolumeUpIcon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                  {actions.canKick && (
+                    <Tooltip title="Kick from room">
+                      <IconButton
+                        color="error"
+                        aria-label={`Kick ${member.first_name} ${member.last_name}`}
+                        sx={{ width: 44, height: 44 }}
+                        onClick={() => {
+                          setSelectedMember(member);
+                          setPendingAction("kick");
+                        }}
+                      >
+                        <DeleteOutlineIcon />
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </>
+              );
+            }}
+          />
+          {filteredMembers.length === 0 && members.length > 0 && (
+            <Button
+              sx={{ mt: 2, minHeight: 44 }}
+              onClick={() => {
+                setSearchTerm("");
+                setSelectedType("All");
+              }}
+            >
+              Clear filters
+            </Button>
+          )}
+        </>
       )}
 
       <StudentPromoteDialog
