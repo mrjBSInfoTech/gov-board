@@ -340,6 +340,77 @@ router.put("/:id", authenticateAdmin, async (req, res) => {
   }
 });
 
+// DELETE kick a member from a room
+router.delete("/:id/members/:memberId", authenticateAdmin, async (req, res) => {
+  const roomId = Number(req.params.id);
+  const memberId = Number(req.params.memberId);
+  if (
+    !Number.isSafeInteger(roomId) ||
+    roomId < 1 ||
+    !Number.isSafeInteger(memberId) ||
+    memberId < 1
+  ) {
+    return res
+      .status(400)
+      .json({ message: "A valid room and member are required." });
+  }
+
+  const roomCollegeFilter = getAdminRoomCollegeFilter(req, "r.college");
+  const studentCollegeFilter = getAdminCollegeFilter(req, "s.college");
+  const connection = db.promise();
+  let transactionStarted = false;
+
+  try {
+    await connection.beginTransaction();
+    transactionStarted = true;
+
+    const [members] = await connection.query(
+      `SELECT rm.member_id, rm.member_type, s.first_name, s.last_name
+         FROM room_member rm
+         INNER JOIN room r ON r.room_id = rm.room_id
+         INNER JOIN student s ON s.student_id = rm.member_id
+        WHERE rm.room_id = ? AND rm.member_id = ?${roomCollegeFilter.sql}${studentCollegeFilter.sql}
+        LIMIT 1 FOR UPDATE`,
+      [
+        roomId,
+        memberId,
+        ...roomCollegeFilter.params,
+        ...studentCollegeFilter.params,
+      ],
+    );
+
+    if (!members.length) {
+      await connection.rollback();
+      transactionStarted = false;
+      return res.status(404).json({ message: "Room member not found." });
+    }
+
+    const member = members[0];
+    await connection.query(
+      "DELETE FROM room_member WHERE room_id = ? AND member_id = ?",
+      [roomId, memberId],
+    );
+
+    if (member.member_type === "officer") {
+      await clearOrphanedOfficerStatus(connection, [memberId]);
+    }
+
+    await connection.commit();
+    transactionStarted = false;
+    req.auditRoomId = roomId;
+    req.auditTargetId = memberId;
+    return res.json({
+      message: `${member.first_name} ${member.last_name} was removed from this room.`,
+    });
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    console.error("Admin room member kick error:", error);
+    return res
+      .status(500)
+      .json({ message: "Unable to remove member from room." });
+  }
+});
+
 // DELETE room and remove its member records atomically.
 router.delete("/:id", authenticateAdmin, async (req, res) => {
   const { id } = req.params;

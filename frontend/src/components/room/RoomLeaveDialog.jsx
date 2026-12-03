@@ -23,12 +23,7 @@ export default function RoomLeaveDialog({ open, onClose, onConfirm, loading = fa
       keepMounted
       PaperProps={{ sx: { minWidth: "380px", borderRadius: 3 } }}
     >
-      <DialogTitle
-        sx={{ fontWeight: "bold", display: "flex", alignItems: "center", gap: 1 }}
-      >
-        <WarningAmberIcon color="warning" />
-        Leave Room
-      </DialogTitle>
+      <DialogTitle>Leave Room</DialogTitle>
       <DialogContent dividers>
         <Typography>
           Are you sure you want to leave this room? You will need to join again

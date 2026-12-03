@@ -105,3 +105,13 @@ export const deleteRoom = async (id) => {
     handleError(error);
   }
 };
+
+// DELETE kick a member from a room
+export const kickRoomMember = async (roomId, memberId) => {
+  try {
+    const res = await api.delete(`/rooms/${roomId}/members/${memberId}`);
+    return res.data;
+  } catch (error) {
+    handleError(error);
+  }
+};

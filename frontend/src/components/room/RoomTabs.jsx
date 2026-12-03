@@ -9,6 +9,7 @@ import {
 } from "../../api/roomAPI";
 import RoomChatFilesDialog from "./RoomChatFilesDialog";
 import RoomMembersDialog from "./RoomMembersDialog";
+import RoomMemberKickDialog from "./RoomMemberKickDialog";
 import RoomToolsLauncher from "./RoomToolsLauncher";
 import CalendarEventsDialog from "./CalendarEventsDialog";
 import RoomBudgetContributionsDialog from "./RoomBudgetContributionsDialog";
@@ -16,6 +17,7 @@ import StudentPromoteDialog from "../admin/Student/StudentPromoteDialog";
 import AccountDemote from "../admin/Account/AccountDemote";
 import { promoteStudent } from "../../api/admin/studentAPI";
 import { demoteAccount } from "../../api/admin/accountAPI";
+import { kickRoomMember } from "../../api/admin/roomAPI";
 import { API_BASE_URL } from "../../api/apiBaseURL";
 import { getAnnouncementImages } from "../../utils/announcementImages";
 
@@ -59,6 +61,8 @@ export default function RoomTabs({
   const [promoteError, setPromoteError] = useState("");
   const [requiresConfirmation, setRequiresConfirmation] = useState(false);
   const [demoteDialogOpen, setDemoteDialogOpen] = useState(false);
+  const [kickDialogOpen, setKickDialogOpen] = useState(false);
+  const [kickingMember, setKickingMember] = useState(false);
   const messageLoadSequence = useRef(0);
   const canReact =
     Number(roomLevel?.room_id) === Number(roomId) &&
@@ -363,6 +367,31 @@ export default function RoomTabs({
     }
   };
 
+  const handleKick = (member) => {
+    setMembersOpen(false);
+    setSelectedMember(member);
+    setKickDialogOpen(true);
+  };
+
+  const handleConfirmKick = async () => {
+    if (!selectedMember || kickingMember) return;
+
+    setKickingMember(true);
+    try {
+      await kickRoomMember(roomId, selectedMember.member_id);
+      setKickDialogOpen(false);
+      setSelectedMember(null);
+      loadMembers();
+      window.dispatchEvent(new Event("room-membership-updated"));
+    } catch (kickError) {
+      setError(kickError.message || "Unable to kick member from room.");
+      setKickDialogOpen(false);
+      setMembersOpen(true);
+    } finally {
+      setKickingMember(false);
+    }
+  };
+
   return (
     <>
       <RoomToolsLauncher
@@ -450,6 +479,18 @@ export default function RoomTabs({
         onConfirm={handleConfirmDemotion}
       />
 
+      <RoomMemberKickDialog
+        open={kickDialogOpen}
+        handleClose={() => {
+          if (kickingMember) return;
+          setKickDialogOpen(false);
+          setSelectedMember(null);
+        }}
+        selectedMember={selectedMember}
+        onConfirm={handleConfirmKick}
+        loading={kickingMember}
+      />
+
       <RoomMembersDialog
         open={membersOpen}
         onClose={() => setMembersOpen(false)}
@@ -460,6 +501,7 @@ export default function RoomTabs({
         canManageMembers={canManageMembers}
         onPromote={handlePromote}
         onDemote={handleDemote}
+        onKick={handleKick}
       />
     </>
   );

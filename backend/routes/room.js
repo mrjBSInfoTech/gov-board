@@ -274,8 +274,8 @@ router.get(
       ? [req.roomId]
       : [req.roomId, req.adminCollege];
     db.query(
-      `SELECT rm.member_id, s.first_name, s.last_name, rm.position,
-        b.section_name AS section,
+      `SELECT rm.member_id, s.first_name, s.last_name, s.student_number, rm.position,
+        b.year_name AS year, b.section_name AS section,
         rm.member_type
       FROM room_member rm
       INNER JOIN student s ON s.student_id = rm.member_id

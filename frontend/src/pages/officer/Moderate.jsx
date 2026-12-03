@@ -5,6 +5,7 @@ import {
   Box,
   Button,
   CircularProgress,
+  Divider,
   FormControl,
   InputAdornment,
   MenuItem,
@@ -203,6 +204,27 @@ export default function Moderate({ roomId, position }) {
     });
   }, [members, searchTerm, selectedType]);
 
+  const filteredOfficers = useMemo(
+    () =>
+      filteredMembers.filter(
+        (member) => String(member.member_type).toLowerCase() === "officer",
+      ),
+    [filteredMembers],
+  );
+
+  const filteredStudents = useMemo(
+    () =>
+      filteredMembers.filter(
+        (member) => String(member.member_type).toLowerCase() !== "officer",
+      ),
+    [filteredMembers],
+  );
+
+  const showOfficersSection =
+    selectedType !== "Student" && filteredOfficers.length > 0;
+  const showStudentsSection =
+    selectedType !== "Officer" && filteredStudents.length > 0;
+
   const memberCounts = useMemo(
     () => ({
       total: members.length,
@@ -211,6 +233,92 @@ export default function Moderate({ roomId, position }) {
     }),
     [members],
   );
+
+  const renderMemberActions = (member) => {
+    const actions = getActions(position, member, actorId);
+    if (
+      !actions.canPromote &&
+      !actions.canDemote &&
+      !actions.canMute &&
+      !actions.canUnmute &&
+      !actions.canKick
+    ) {
+      return null;
+    }
+    return (
+      <>
+        {actions.canPromote && (
+          <Tooltip title="Promote">
+            <IconButton
+              aria-label={`Promote ${member.first_name} ${member.last_name}`}
+              sx={{ width: 44, height: 44 }}
+              onClick={() => startPromotion(member, actions.promotionPositions)}
+            >
+              <TrendingUpIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+        {actions.canDemote && (
+          <Tooltip title="Demote to student">
+            <IconButton
+              aria-label={`Demote ${member.first_name} ${member.last_name}`}
+              sx={{ width: 44, height: 44 }}
+              onClick={() => {
+                setSelectedMember(member);
+                setPendingAction("demote");
+              }}
+            >
+              <PersonRemoveAlt1Icon />
+            </IconButton>
+          </Tooltip>
+        )}
+        {actions.canMute && (
+          <Tooltip title="Mute">
+            <IconButton
+              aria-label={`Mute ${member.first_name} ${member.last_name}`}
+              sx={{ width: 44, height: 44 }}
+              onClick={() => {
+                setSelectedMember(member);
+                setMuteDuration(30);
+                setPendingAction("mute");
+              }}
+            >
+              <VolumeOffIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+        {actions.canUnmute && (
+          <Tooltip title="Unmute">
+            <IconButton
+              aria-label={`Unmute ${member.first_name} ${member.last_name}`}
+              sx={{ width: 44, height: 44 }}
+              onClick={() => {
+                setSelectedMember(member);
+                setPendingAction("unmute");
+              }}
+            >
+              <VolumeUpIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+        {actions.canKick && (
+          <Tooltip title="Kick from room">
+            <IconButton
+              color="error"
+              aria-label={`Kick ${member.first_name} ${member.last_name}`}
+              sx={{ width: 44, height: 44 }}
+              onClick={() => {
+                setSelectedMember(member);
+                setPendingAction("kick");
+              }}
+            >
+              <DeleteOutlineIcon />
+            </IconButton>
+          </Tooltip>
+        )}
+      </>
+    );
+  };
 
   const closePromotion = () => {
     setSelectedMember(null);
@@ -472,7 +580,7 @@ export default function Moderate({ roomId, position }) {
           >
             {errorMessage}
           </Alert>
-        ) : filteredMembers.length === 0 ? (
+        ) : !showOfficersSection && !showStudentsSection ? (
           <Box sx={{ textAlign: "center", py: 6 }}>
             <Typography color="text.secondary">
               {members.length
@@ -492,96 +600,45 @@ export default function Moderate({ roomId, position }) {
             )}
           </Box>
         ) : (
-          <StudentCard
-            members={filteredMembers}
-            renderActions={(member) => {
-              const actions = getActions(position, member, actorId);
-              if (
-                !actions.canPromote &&
-                !actions.canDemote &&
-                !actions.canMute &&
-                !actions.canUnmute &&
-                !actions.canKick
-              ) {
-                return null;
-              }
-              return (
-                <>
-                  {actions.canPromote && (
-                    <Tooltip title="Promote">
-                      <IconButton
-                        aria-label={`Promote ${member.first_name} ${member.last_name}`}
-                        sx={{ width: 44, height: 44 }}
-                        onClick={() =>
-                          startPromotion(member, actions.promotionPositions)
-                        }
-                      >
-                        <TrendingUpIcon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {actions.canDemote && (
-                    <Tooltip title="Demote to student">
-                      <IconButton
-                        aria-label={`Demote ${member.first_name} ${member.last_name}`}
-                        sx={{ width: 44, height: 44 }}
-                        onClick={() => {
-                          setSelectedMember(member);
-                          setPendingAction("demote");
-                        }}
-                      >
-                        <PersonRemoveAlt1Icon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {actions.canMute && (
-                    <Tooltip title="Mute">
-                      <IconButton
-                        aria-label={`Mute ${member.first_name} ${member.last_name}`}
-                        sx={{ width: 44, height: 44 }}
-                        onClick={() => {
-                          setSelectedMember(member);
-                          setMuteDuration(30);
-                          setPendingAction("mute");
-                        }}
-                      >
-                        <VolumeOffIcon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {actions.canUnmute && (
-                    <Tooltip title="Unmute">
-                      <IconButton
-                        aria-label={`Unmute ${member.first_name} ${member.last_name}`}
-                        sx={{ width: 44, height: 44 }}
-                        onClick={() => {
-                          setSelectedMember(member);
-                          setPendingAction("unmute");
-                        }}
-                      >
-                        <VolumeUpIcon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                  {actions.canKick && (
-                    <Tooltip title="Kick from room">
-                      <IconButton
-                        color="error"
-                        aria-label={`Kick ${member.first_name} ${member.last_name}`}
-                        sx={{ width: 44, height: 44 }}
-                        onClick={() => {
-                          setSelectedMember(member);
-                          setPendingAction("kick");
-                        }}
-                      >
-                        <DeleteOutlineIcon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </>
-              );
-            }}
-          />
+          <Box>
+            {showOfficersSection && (
+              <Box>
+                {selectedType === "All" && (
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 1.5 }}
+                  >
+                    Officers ({filteredOfficers.length})
+                  </Typography>
+                )}
+                <StudentCard
+                  members={filteredOfficers}
+                  renderActions={renderMemberActions}
+                />
+              </Box>
+            )}
+
+            {showOfficersSection && showStudentsSection && (
+              <Divider sx={{ my: 3 }} />
+            )}
+
+            {showStudentsSection && (
+              <Box>
+                {selectedType === "All" && (
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 700, mb: 1.5 }}
+                  >
+                    Students ({filteredStudents.length})
+                  </Typography>
+                )}
+                <StudentCard
+                  members={filteredStudents}
+                  renderActions={renderMemberActions}
+                />
+              </Box>
+            )}
+          </Box>
         )}
       </Paper>
 
