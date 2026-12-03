@@ -4,12 +4,6 @@ import {
   Alert,
   Box,
   Button,
-  CircularProgress,
-  Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControl,
   IconButton,
   InputAdornment,
@@ -28,8 +22,6 @@ import dayjs from "dayjs";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import AddIcon from "@mui/icons-material/Add";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import {
   createCalendarEvent,
@@ -38,6 +30,7 @@ import {
   updateCalendarEvent,
 } from "../../api/officer/calendarAPI";
 import CalendarForm from "../../components/officer/Calendar/CalendarForm";
+import CalendarEventListDialog from "../../components/officer/Calendar/CalendarEventListDialog";
 
 const OFFICER_CALENDAR_API = {
   createCalendarEvent,
@@ -58,15 +51,6 @@ const parseDateKey = (value) => {
   return new Date(year, month - 1, day);
 };
 const eventDateKey = (event) => String(event.start_at).slice(0, 10);
-const eventTime = (event) => String(event.start_at).slice(11, 16);
-const endTime = (event) => (event.end_at ? String(event.end_at).slice(11, 16) : "");
-const canManageEvent = (event) =>
-  event.can_manage === undefined || Boolean(event.can_manage);
-const eventAudience = (event) => {
-  if (event.visibility_scope === "global") return "All rooms";
-  if (event.visibility_scope === "college") return `${event.college} college`;
-  return event.room_name || "This room";
-};
 
 function getCalendarDays(year, month) {
   const firstDay = new Date(year, month, 1).getDay();
@@ -584,102 +568,17 @@ export default function Calendar({
         </Box>
       </Paper>
 
-      <Dialog
+      <CalendarEventListDialog
         open={eventListOpen}
         onClose={() => setEventListOpen(false)}
-        fullWidth
-        maxWidth="sm"
-      >
-        <DialogTitle>
-          {parseDateKey(selectedDate).toLocaleDateString("en-US", {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </DialogTitle>
-        <DialogContent dividers>
-          {loading ? (
-            <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}>
-              <CircularProgress size={28} />
-            </Box>
-          ) : selectedEvents.length ? (
-            <Stack spacing={1.5}>
-              {selectedEvents.map((event) => (
-                <Paper key={event.event_id} variant="outlined" sx={{ p: 1.5 }}>
-                  <Stack
-                    direction={{ xs: "column", sm: "row" }}
-                    justifyContent="space-between"
-                    spacing={1}
-                  >
-                    <Box>
-                      <Typography sx={{ fontWeight: 700 }}>{event.title}</Typography>
-                      {event.visibility_scope && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
-                          label={eventAudience(event)}
-                          sx={{ mt: 0.5 }}
-                        />
-                      )}
-                      <Typography variant="body2" color="text.secondary">
-                        {eventTime(event)}
-                        {event.end_at ? ` - ${endTime(event)}` : ""}
-                        {event.reminder_minutes !== null
-                          ? ` · Reminder: ${event.reminder_minutes === 0
-                            ? "at event time"
-                            : `${event.reminder_minutes} minutes before`
-                          }`
-                          : ""}
-                      </Typography>
-                      {event.description && (
-                        <Typography sx={{ mt: 0.75 }}>{event.description}</Typography>
-                      )}
-                    </Box>
-                    <Stack direction="row" alignSelf={{ xs: "flex-start", sm: "center" }}>
-                      {!readOnly && canManageEvent(event) && (
-                        <>
-                          <IconButton
-                            aria-label="Edit event"
-                            onClick={() => openEditDialog(event)}
-                            sx={{ minWidth: 44, minHeight: 44 }}
-                          >
-                            <EditOutlinedIcon fontSize="small" />
-                          </IconButton>
-                          <IconButton
-                            aria-label="Delete event"
-                            onClick={() => handleDelete(event)}
-                            sx={{ minWidth: 44, minHeight: 44 }}
-                          >
-                            <DeleteOutlineIcon fontSize="small" />
-                          </IconButton>
-                        </>
-                      )}
-                    </Stack>
-                  </Stack>
-                </Paper>
-              ))}
-            </Stack>
-          ) : (
-            <Typography color="text.secondary">No events scheduled for this date.</Typography>
-          )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setEventListOpen(false)}>Close</Button>
-          {!readOnly && (
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => {
-                setEventListOpen(false);
-                openCreateDialog(selectedDate);
-              }}
-            >
-              Add event
-            </Button>
-          )}
-        </DialogActions>
-      </Dialog>
+        selectedDate={selectedDate}
+        events={selectedEvents}
+        loading={loading}
+        readOnly={readOnly}
+        onEdit={openEditDialog}
+        onDelete={handleDelete}
+        onAddEvent={(dateKey) => openCreateDialog(dateKey)}
+      />
 
       {!readOnly && (
         <CalendarForm

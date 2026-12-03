@@ -119,7 +119,7 @@ export default function CalendarForm({
     >
       <Box component="form" onSubmit={handleSubmit}>
         <DialogTitle sx={{ fontWeight: "bold" }}>
-          {editingEvent ? "Edit event" : "Add event"}
+          {editingEvent ? "Edit Event" : "Add Event"}
         </DialogTitle>
         <DialogContent dividers>
           <Stack spacing={2} sx={{ pt: 1 }}>
@@ -187,8 +187,8 @@ export default function CalendarForm({
             </TextField>
           </Stack>
         </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} color="inherit" disabled={saving}>
+        <DialogActions>
+          <Button onClick={onClose} disabled={saving} color="inherit"> 
             Cancel
           </Button>
           <Button

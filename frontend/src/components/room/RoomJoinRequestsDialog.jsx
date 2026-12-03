@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   Avatar,
@@ -6,6 +6,7 @@ import {
   Button,
   CircularProgress,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
@@ -14,6 +15,7 @@ import {
   ListItem,
   ListItemAvatar,
   ListItemText,
+  Slide,
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -22,6 +24,10 @@ import {
   decideRoomJoinRequest,
   fetchRoomJoinRequests,
 } from "../../api/roomAPI";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 export default function RoomJoinRequestsDialog({ open, onClose, roomId }) {
   const [requests, setRequests] = useState([]);
@@ -72,6 +78,7 @@ export default function RoomJoinRequestsDialog({ open, onClose, roomId }) {
     <Dialog
       open={open}
       onClose={onClose}
+      TransitionComponent={Transition}
       fullWidth
       maxWidth="sm"
       PaperProps={{ sx: { borderRadius: 3 } }}
@@ -148,6 +155,11 @@ export default function RoomJoinRequestsDialog({ open, onClose, roomId }) {
           </List>
         )}
       </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} color="inherit" disabled={savingId !== null}>
+          Close
+        </Button>
+      </DialogActions>
     </Dialog>
   );
 }

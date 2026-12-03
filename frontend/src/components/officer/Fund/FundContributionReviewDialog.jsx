@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -10,6 +10,7 @@ import {
   DialogTitle,
   IconButton,
   Paper,
+  Slide,
   Stack,
   TextField,
   Typography,
@@ -19,6 +20,10 @@ import {
   fetchContributionProof,
   reviewFundContribution,
 } from "../../../api/officer/fundAPI";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const money = (amount) =>
   new Intl.NumberFormat("en-PH", {
@@ -106,14 +111,21 @@ export default function FundContributionReviewDialog({
     <Dialog
       open={open}
       onClose={reviewing ? undefined : onClose}
+      TransitionComponent={Transition}
       fullWidth
       maxWidth="lg"
       aria-labelledby="fund-review-title"
       PaperProps={{ sx: { borderRadius: 3, maxHeight: "calc(100% - 32px)" } }}
     >
       <DialogTitle
-        id="fund-review-title"
-        sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontWeight: 800 }}
+        sx={{
+          fontWeight: "bold",
+          m: 0,
+          p: 2,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
       >
         Verify contributions
         <IconButton
@@ -238,8 +250,10 @@ export default function FundContributionReviewDialog({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} disabled={reviewing} sx={{ minHeight: 44 }}>Close</Button>
+      <DialogActions>
+        <Button onClick={onClose} color="inherit" disabled={reviewing}>
+          Close
+        </Button>
       </DialogActions>
     </Dialog>
   );

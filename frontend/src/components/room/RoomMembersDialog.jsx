@@ -1,9 +1,12 @@
+import React from "react";
 import {
   Alert,
   Avatar,
   Box,
+  Button,
   CircularProgress,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
@@ -12,6 +15,7 @@ import {
   ListItem,
   ListItemAvatar,
   ListItemText,
+  Slide,
   Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -19,6 +23,10 @@ import PeopleAltIcon from "@mui/icons-material/PeopleAlt";
 import PersonIcon from "@mui/icons-material/Person";
 import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import PersonRemoveAlt1Icon from "@mui/icons-material/PersonRemoveAlt1";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 export default function RoomMembersDialog({
   open,
@@ -54,6 +62,7 @@ export default function RoomMembersDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      TransitionComponent={Transition}
       fullWidth
       maxWidth="sm"
       PaperProps={{ sx: { borderRadius: 3 } }}
@@ -167,6 +176,9 @@ export default function RoomMembersDialog({
           </Box>
         )}
       </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} color="inherit">Close</Button>
+      </DialogActions>
     </Dialog>
   );
 }

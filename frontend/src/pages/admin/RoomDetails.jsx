@@ -123,13 +123,14 @@ export default function RoomDetails() {
 
           {announcements.length === 0 ? (
             <Paper
-              elevation={0}
+              variant="outlined"
               sx={{
                 p: 6,
                 textAlign: "center",
-                borderRadius: 3,
-                border: "1px dashed rgba(0, 0, 0, 0.15)",
-                bgcolor: "grey.50",
+                borderRadius: 2,
+                border: "1px dashed",
+                borderColor: "divider",
+                bgcolor: "background.paper",
               }}
             >
               <CampaignIcon

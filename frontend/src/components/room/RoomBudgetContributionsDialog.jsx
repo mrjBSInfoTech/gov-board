@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -13,6 +13,7 @@ import {
   InputAdornment,
   MenuItem,
   Paper,
+  Slide,
   Stack,
   Table,
   TableBody,
@@ -28,6 +29,10 @@ import {
   fetchRoomBudgetPlans,
   submitBudgetContribution,
 } from "../../api/student/budgetContributionAPI";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const paymentMethods = ["Cash", "GCash", "Bank Transfer", "Other"];
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
@@ -212,6 +217,7 @@ export default function RoomBudgetContributionsDialog({
     <Dialog
       open={open}
       onClose={submitting ? undefined : onClose}
+      TransitionComponent={Transition}
       fullWidth
       maxWidth="md"
       aria-labelledby="room-budget-title"
@@ -219,7 +225,7 @@ export default function RoomBudgetContributionsDialog({
     >
       <DialogTitle
         id="room-budget-title"
-        sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontWeight: 800 }}
+        sx={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}
       >
         Room budget plans
         <IconButton
@@ -434,8 +440,10 @@ export default function RoomBudgetContributionsDialog({
           )}
         </Stack>
       </DialogContent>
-      <DialogActions sx={{ p: 2 }}>
-        <Button onClick={onClose} disabled={submitting} sx={{ minHeight: 44 }}>Close</Button>
+      <DialogActions>
+        <Button onClick={onClose} disabled={submitting} color="inherit">
+          Close
+        </Button>
       </DialogActions>
     </Dialog>
   );

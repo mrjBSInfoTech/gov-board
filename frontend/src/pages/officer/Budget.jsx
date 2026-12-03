@@ -190,16 +190,8 @@ export default function BudgetPage({ roomId: selectedRoomId, readOnly = false })
             variant="contained"
             startIcon={<AddIcon />}
             onClick={openAdd}
-            sx={{
-              width: { xs: "100%", sm: 150 },
-              minHeight: 44,
-              minWidth: { xs: 45, sm: 50 },
-              borderRadius: 2,
-              textTransform: "none",
-              fontWeight: 700,
-            }}
           >
-            Add Budget Plan
+            Add Budget
           </Button>
         )}
       </Stack>

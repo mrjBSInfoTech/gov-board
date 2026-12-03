@@ -218,13 +218,6 @@ export default function FundPage({ roomId: selectedRoomId, readOnly = false }) {
           <Button
             variant="contained"
             onClick={() => setReviewOpen(true)}
-            sx={{
-              minHeight: 44,
-              width: { xs: "100%", sm: "auto" },
-              borderRadius: 2,
-              textTransform: "none",
-              fontWeight: 700,
-            }}
           >
             Verify contributions ({contributions.filter((item) => item.review_status === "Pending").length})
           </Button>

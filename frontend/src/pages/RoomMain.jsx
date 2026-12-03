@@ -6,6 +6,8 @@ import {
   Button,
   CircularProgress,
   Paper,
+  Slide,
+  Snackbar,
   Stack,
   TextField,
   Typography,
@@ -17,6 +19,10 @@ import { fetchMyRooms, requestRoomJoin } from "../api/roomAPI";
 import { leaveRoom as leaveOfficerRoom } from "../api/officer/announcementAPI";
 import { leaveRoom as leaveStudentRoom } from "../api/student/announcementAPI";
 
+function SlideTransition(props) {
+  return <Slide {...props} direction="up" />;
+}
+
 export default function RoomMain({ role }) {
   const isOfficer = role === "officer";
   const basePath = `/${role}`;
@@ -27,9 +33,21 @@ export default function RoomMain({ role }) {
   const [joining, setJoining] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [selectedRoom, setSelectedRoom] = useState(null);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [snackbar, setSnackbar] = useState({
+    open: false,
+    message: "",
+    severity: "success",
+  });
   const loadRequestId = useRef(0);
+
+  const showSnackbar = useCallback((message, severity = "success") => {
+    setSnackbar({ open: true, message, severity });
+  }, []);
+
+  const handleCloseSnackbar = (event, reason) => {
+    if (reason === "clickaway") return;
+    setSnackbar((current) => ({ ...current, open: false }));
+  };
 
   const selectionStorageKey = isOfficer
     ? "joinedRoom"
@@ -42,16 +60,15 @@ export default function RoomMain({ role }) {
       const currentRooms = await fetchMyRooms();
       if (requestId === loadRequestId.current) {
         setRooms(currentRooms);
-        setError("");
       }
     } catch (loadError) {
       if (requestId === loadRequestId.current) {
-        setError(loadError.message || "Unable to load your rooms.");
+        showSnackbar(loadError.message || "Unable to load your rooms.", "error");
       }
     } finally {
       if (requestId === loadRequestId.current) setLoading(false);
     }
-  }, []);
+  }, [showSnackbar]);
 
   useEffect(() => {
     void loadRooms();
@@ -64,14 +81,12 @@ export default function RoomMain({ role }) {
     if (!roomCode.trim() || joining) return;
 
     setJoining(true);
-    setError("");
-    setSuccess("");
     try {
       const result = await requestRoomJoin(roomCode.trim());
       setRoomCode("");
-      setSuccess(result.message);
+      showSnackbar(result.message || "Join request submitted.", "success");
     } catch (joinError) {
-      setError(joinError.message || "Unable to join this room.");
+      showSnackbar(joinError.message || "Unable to join this room.", "error");
     } finally {
       setJoining(false);
     }
@@ -80,7 +95,6 @@ export default function RoomMain({ role }) {
   const handleLeave = async () => {
     if (!selectedRoom || leaving) return;
     setLeaving(true);
-    setError("");
     try {
       await leaveRoom(selectedRoom.room_id);
       const updatedRooms = await fetchMyRooms();
@@ -103,9 +117,10 @@ export default function RoomMain({ role }) {
         else localStorage.removeItem(selectionStorageKey);
       }
       setSelectedRoom(null);
+      showSnackbar("Left room successfully.", "success");
       window.dispatchEvent(new Event("room-membership-updated"));
     } catch (leaveError) {
-      setError(leaveError.message || "Unable to leave this room.");
+      showSnackbar(leaveError.message || "Unable to leave this room.", "error");
     } finally {
       setLeaving(false);
     }
@@ -159,17 +174,6 @@ export default function RoomMain({ role }) {
         </Box>
       </Stack>
 
-      {error && (
-        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError("")}>
-          {error}
-        </Alert>
-      )}
-      {success && (
-        <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess("")}>
-          {success}
-        </Alert>
-      )}
-
       {loading ? (
         <Box sx={{ minHeight: 220, display: "grid", placeItems: "center" }}>
           <CircularProgress />
@@ -213,6 +217,23 @@ export default function RoomMain({ role }) {
         onConfirm={handleLeave}
         loading={leaving}
       />
+
+      <Snackbar
+        open={snackbar.open}
+        autoHideDuration={4000}
+        onClose={handleCloseSnackbar}
+        anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+        TransitionComponent={SlideTransition}
+      >
+        <Alert
+          onClose={handleCloseSnackbar}
+          severity={snackbar.severity}
+          variant="filled"
+          sx={{ width: "100%", color: "#fff" }}
+        >
+          {snackbar.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 }

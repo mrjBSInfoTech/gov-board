@@ -178,16 +178,16 @@ function AnnouncementForm({ open, handleClose, initialData, onSubmit, loading })
                   width: "100%",
                   boxSizing: "border-box",
                   border: "2px dashed",
-                  borderColor: "grey.300",
+                  borderColor: "divider",
                   borderRadius: 2,
                   p: 3,
                   textAlign: "center",
-                  bgcolor: "grey.50",
+                  bgcolor: "background.default",
                   cursor: "pointer",
                   transition: "all 0.2s ease-in-out",
                   "&:hover": {
                     borderColor: "primary.main",
-                    bgcolor: "primary.50",
+                    bgcolor: "action.hover",
                   },
                 }}
               >
@@ -282,8 +282,8 @@ function AnnouncementForm({ open, handleClose, initialData, onSubmit, loading })
           </Stack>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2, px: 3 }}>
-          <Button onClick={handleClose} color="inherit" variant="outlined" disabled={loading}>
+        <DialogActions>
+          <Button onClick={handleClose} disabled={loading}>
             Cancel
           </Button>
           <Button
@@ -291,8 +291,7 @@ function AnnouncementForm({ open, handleClose, initialData, onSubmit, loading })
             variant="contained"
             color="primary"
             disabled={loading}
-            startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
-            sx={{ fontWeight: "bold", px: 3 }}
+            startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
           >
             {loading ? (isEdit ? "Updating..." : "Adding...") : isEdit ? "Save Changes" : "Post Announcement"}
           </Button>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Box,
@@ -6,6 +6,7 @@ import {
   Chip,
   CircularProgress,
   Dialog,
+  DialogActions,
   DialogContent,
   DialogTitle,
   Divider,
@@ -15,6 +16,7 @@ import {
   ListItem,
   ListItemText,
   Paper,
+  Slide,
   Tab,
   Tabs,
   TextField,
@@ -30,6 +32,10 @@ import LinkIcon from "@mui/icons-material/Link";
 import SendIcon from "@mui/icons-material/Send";
 import VisibilityOffOutlinedIcon from "@mui/icons-material/VisibilityOffOutlined";
 import { API_BASE_URL } from "../../api/apiBaseURL";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const ROOM_CHAT_REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
 
@@ -81,6 +87,7 @@ export default function RoomChatFilesDialog({
     <Dialog
       open={open}
       onClose={onClose}
+      TransitionComponent={Transition}
       fullWidth
       maxWidth="sm"
       PaperProps={{ sx: { borderRadius: 3 } }}
@@ -701,10 +708,14 @@ export default function RoomChatFilesDialog({
           </Box>
         </Paper>
       </DialogContent>
+      <DialogActions>
+        <Button onClick={onClose} color="inherit">Close</Button>
+      </DialogActions>
     </Dialog>
     <Dialog
       open={Boolean(previewImage)}
       onClose={() => setPreviewImage(null)}
+      TransitionComponent={Transition}
       maxWidth="lg"
       fullWidth
       aria-labelledby="room-image-preview-title"

@@ -23,6 +23,26 @@ const parseMemberId = (value) => {
   return Number.isSafeInteger(memberId) && memberId > 0 ? memberId : null;
 };
 
+const normalizeSectionPart = (value) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase();
+
+const isSameSection = (moderator, target) => {
+  const modYear = normalizeSectionPart(moderator?.year);
+  const modSection = normalizeSectionPart(moderator?.section);
+  const targetYear = normalizeSectionPart(target?.year);
+  const targetSection = normalizeSectionPart(target?.section);
+
+  if (modYear && modSection) {
+    return targetYear === modYear && targetSection === modSection;
+  }
+  if (moderator?.batch_id != null) {
+    return Number(target?.batch_id) === Number(moderator.batch_id);
+  }
+  return true;
+};
+
 const getRoomModerator = async (
   connection,
   officerId,
@@ -31,9 +51,11 @@ const getRoomModerator = async (
   readOnlyAccess = false,
 ) => {
   const [rows] = await connection.query(
-    `SELECT position
-       FROM room_member
-      WHERE room_id = ? AND member_id = ? AND member_type = 'officer'
+    `SELECT rm.position, s.batch_id, b.year_name AS year, b.section_name AS section
+       FROM room_member rm
+       INNER JOIN student s ON s.student_id = rm.member_id
+       LEFT JOIN batch b ON b.batch_id = s.batch_id
+      WHERE rm.room_id = ? AND rm.member_id = ? AND rm.member_type = 'officer'
       LIMIT 1${lock ? " FOR UPDATE" : ""}`,
     [roomId, officerId],
   );
@@ -49,9 +71,11 @@ const getRoomModerator = async (
 const getRoomTarget = async (connection, roomId, memberId, lock = false) => {
   const [rows] = await connection.query(
     `SELECT rm.member_id, rm.member_type, rm.position,
-            s.first_name, s.last_name, s.student_number, s.batch_id
+            s.first_name, s.last_name, s.student_number, s.batch_id,
+            b.year_name AS year, b.section_name AS section
        FROM room_member rm
        INNER JOIN student s ON s.student_id = rm.member_id
+       LEFT JOIN batch b ON b.batch_id = s.batch_id
       WHERE rm.room_id = ? AND rm.member_id = ?
       LIMIT 1${lock ? " FOR UPDATE" : ""}`,
     [roomId, memberId],
@@ -85,6 +109,21 @@ router.get("/members", authenticateOfficer, async (req, res) => {
       });
     }
 
+    const modYear = normalizeSectionPart(moderator.year);
+    const modSection = normalizeSectionPart(moderator.section);
+    const sectionFilterSql =
+      modYear && modSection
+        ? " AND LOWER(TRIM(COALESCE(b.year_name, ''))) = ? AND LOWER(TRIM(COALESCE(b.section_name, ''))) = ?"
+        : moderator.batch_id != null
+          ? " AND s.batch_id = ?"
+          : "";
+    const sectionFilterParams =
+      modYear && modSection
+        ? [modYear, modSection]
+        : moderator.batch_id != null
+          ? [moderator.batch_id]
+          : [];
+
     const [members] = await connection.query(
       `SELECT s.student_id AS id, s.first_name, s.last_name,
               s.student_number, rm.position, b.year_name AS year,
@@ -97,9 +136,9 @@ router.get("/members", authenticateOfficer, async (req, res) => {
          FROM room_member rm
          INNER JOIN student s ON s.student_id = rm.member_id
          LEFT JOIN batch b ON b.batch_id = s.batch_id
-        WHERE rm.room_id = ?
+        WHERE rm.room_id = ?${sectionFilterSql}
         ORDER BY rm.member_type ASC, s.first_name ASC, s.last_name ASC`,
-      [roomId],
+      [roomId, ...sectionFilterParams],
     );
     return res.json(
       members.map((member) => ({
@@ -125,6 +164,7 @@ router.post("/:memberId/kick", authenticateOfficer, async (req, res) => {
     if (
       !moderator ||
       !target ||
+      !isSameSection(moderator, target) ||
       !canModerateTarget(
         moderator.position,
         "kick",
@@ -134,7 +174,12 @@ router.post("/:memberId/kick", authenticateOfficer, async (req, res) => {
       )
     ) {
       await connection.rollback();
-      return res.status(403).json({ message: "You cannot kick this room member." });
+      return res.status(403).json({
+        message:
+          moderator && target && !isSameSection(moderator, target)
+            ? "You can only moderate members in your own section."
+            : "You cannot kick this room member.",
+      });
     }
 
     await connection.query(
@@ -176,6 +221,7 @@ router.post("/:memberId/promote", authenticateOfficer, async (req, res) => {
     if (
       !moderator ||
       !target ||
+      !isSameSection(moderator, target) ||
       !canModerateTarget(
         moderator.position,
         "promote",
@@ -190,7 +236,12 @@ router.post("/:memberId/promote", authenticateOfficer, async (req, res) => {
       )
     ) {
       await connection.rollback();
-      return res.status(403).json({ message: "You cannot promote this member to that position." });
+      return res.status(403).json({
+        message:
+          moderator && target && !isSameSection(moderator, target)
+            ? "You can only moderate members in your own section."
+            : "You cannot promote this member to that position.",
+      });
     }
 
     const [duplicates] = await connection.query(
@@ -245,13 +296,14 @@ router.post("/:memberId/promote", authenticateOfficer, async (req, res) => {
     );
     await connection.query(
       `UPDATE student
-          SET can_add = IF(role IS NULL, 1, can_add),
+          SET position = ?,
+              can_add = IF(role IS NULL, 1, can_add),
               can_edit = IF(role IS NULL, 1, can_edit),
               can_delete = IF(role IS NULL, 1, can_delete),
               can_moderate = IF(role IS NULL, 0, can_moderate),
               role = COALESCE(role, 'officer')
         WHERE student_id = ?`,
-      [ids.memberId],
+      [position, ids.memberId],
     );
     await connection.commit();
     req.auditRoomId = ids.roomId;
@@ -282,6 +334,7 @@ router.post("/:memberId/demote", authenticateOfficer, async (req, res) => {
     if (
       !moderator ||
       !target ||
+      !isSameSection(moderator, target) ||
       !canModerateTarget(
         moderator.position,
         "demote",
@@ -291,7 +344,12 @@ router.post("/:memberId/demote", authenticateOfficer, async (req, res) => {
       )
     ) {
       await connection.rollback();
-      return res.status(403).json({ message: "You cannot demote this room member." });
+      return res.status(403).json({
+        message:
+          moderator && target && !isSameSection(moderator, target)
+            ? "You can only moderate members in your own section."
+            : "You cannot demote this room member.",
+      });
     }
 
     await connection.query(
@@ -332,6 +390,7 @@ router.post("/:memberId/mute", authenticateOfficer, async (req, res) => {
     if (
       !moderator ||
       !target ||
+      !isSameSection(moderator, target) ||
       !canModerateTarget(
         moderator.position,
         "mute",
@@ -340,7 +399,12 @@ router.post("/:memberId/mute", authenticateOfficer, async (req, res) => {
         ids.memberId,
       )
     ) {
-      return res.status(403).json({ message: "You cannot mute this room member." });
+      return res.status(403).json({
+        message:
+          moderator && target && !isSameSection(moderator, target)
+            ? "You can only moderate members in your own section."
+            : "You cannot mute this room member.",
+      });
     }
 
     await connection.query(
@@ -370,6 +434,7 @@ router.post("/:memberId/unmute", authenticateOfficer, async (req, res) => {
     if (
       !moderator ||
       !target ||
+      !isSameSection(moderator, target) ||
       !canModerateTarget(
         moderator.position,
         "unmute",
@@ -378,7 +443,12 @@ router.post("/:memberId/unmute", authenticateOfficer, async (req, res) => {
         ids.memberId,
       )
     ) {
-      return res.status(403).json({ message: "You cannot unmute this room member." });
+      return res.status(403).json({
+        message:
+          moderator && target && !isSameSection(moderator, target)
+            ? "You can only moderate members in your own section."
+            : "You cannot unmute this room member.",
+      });
     }
 
     await connection.query(

@@ -37,8 +37,8 @@ function FundDelete({ open, handleClose, selectedFund, onDelete, loading }) {
           Delete {selectedFund?.fund_name ? `“${selectedFund.fund_name}”` : "this fund"}? This action cannot be undone.
         </Typography>
       </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={handleClose} color="inherit" variant="outlined" disabled={loading}>
+      <DialogActions>
+        <Button onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
         <Button
@@ -46,7 +46,7 @@ function FundDelete({ open, handleClose, selectedFund, onDelete, loading }) {
           color="error"
           variant="contained"
           disabled={loading}
-          startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
+          startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
         >
           {loading ? "Deleting..." : "Delete"}
         </Button>

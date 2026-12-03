@@ -202,7 +202,6 @@ function StudentPromoteDialog({
         <Button
           onClick={handleClose}
           color="inherit"
-          variant="outlined"
           disabled={saving}
         >
           Cancel

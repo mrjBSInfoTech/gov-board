@@ -55,8 +55,8 @@ function AnnouncementDelete({ open, handleClose, selectedAnnouncement, onDelete,
         </Typography>
       </DialogContent>
 
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={handleClose} color="inherit" variant="outlined" disabled={loading}>
+      <DialogActions>
+        <Button onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
         <Button
@@ -64,7 +64,7 @@ function AnnouncementDelete({ open, handleClose, selectedAnnouncement, onDelete,
           color="error"
           variant="contained"
           disabled={loading}
-          startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
+          startIcon={loading ? <CircularProgress size={18} color="inherit" /> : null}
         >
           {loading ? "Deleting..." : "Delete"}
         </Button>

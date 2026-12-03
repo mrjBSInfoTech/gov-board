@@ -424,7 +424,7 @@ export default function OfficerLayout() {
             </DialogContentText>
           </DialogContent>
           <DialogActions>
-            <Button onClick={handleClose} color="secondary">
+            <Button onClick={handleClose} color="inherit">
               Cancel
             </Button>
             <Button onClick={handleLogout} variant="contained" color="primary">

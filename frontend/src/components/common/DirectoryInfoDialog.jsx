@@ -209,20 +209,7 @@ export default function DirectoryInfoDialog({
       </DialogContent>
 
       <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button
-          onClick={onClose}
-          sx={{
-            ml: "auto",
-            backgroundColor: theme.palette.action.hover,
-            color: theme.palette.text.primary,
-            borderRadius: 1.5,
-            px: 2.5,
-            textTransform: "none",
-            fontWeight: 700,
-          }}
-        >
-          Close
-        </Button>
+        <Button onClick={onClose} color="inherit">Close</Button>
       </DialogActions>
     </Dialog>
   );

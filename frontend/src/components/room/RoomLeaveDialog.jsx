@@ -35,8 +35,8 @@ export default function RoomLeaveDialog({ open, onClose, onConfirm, loading = fa
           to access its announcements and members.
         </Typography>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose} color="inherit" variant="outlined" disabled={loading}>
+      <DialogActions>
+        <Button onClick={onClose} disabled={loading}>
           Cancel
         </Button>
         <Button onClick={onConfirm} color="error" variant="contained" disabled={loading}>

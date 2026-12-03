@@ -5,13 +5,8 @@ import {
   Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControl,
   InputAdornment,
-  InputLabel,
   MenuItem,
   Paper,
   Select,
@@ -30,6 +25,7 @@ import TrendingUpIcon from "@mui/icons-material/TrendingUp";
 import VolumeOffIcon from "@mui/icons-material/VolumeOff";
 import VolumeUpIcon from "@mui/icons-material/VolumeUp";
 import StudentCard from "../../components/officer/Student/StudentCard";
+import StudentModerate from "../../components/officer/Student/StudentModerate";
 import { Navigate } from "react-router-dom";
 import { canAccessGovernanceSection } from "../../utils/governanceAccess";
 import StudentPromoteDialog from "../../components/admin/Student/StudentPromoteDialog";
@@ -50,13 +46,6 @@ const OFFICER_POSITIONS = [
   "Auditor",
   "P.I.O.",
   "Protocol Officer",
-];
-const MUTE_OPTIONS = [
-  { minutes: 30, label: "30 minutes" },
-  { minutes: 60, label: "1 hour" },
-  { minutes: 180, label: "3 hours" },
-  { minutes: 720, label: "12 hours" },
-  { minutes: 1440, label: "24 hours (maximum)" },
 ];
 
 const normalizePosition = (position) =>
@@ -94,16 +83,16 @@ const getActions = (actorPosition, member, actorId) => {
     differentMember &&
     targetPosition !== "mayor" &&
     targetPosition !== "vice-mayor";
+  const canMuteTarget = (mayorOrVice && belowActor) || canProtocolMute;
 
   return {
-    canKick:
-      (mayorOrVice && belowActor) || canProtocolKick,
+    canKick: (mayorOrVice && belowActor) || canProtocolKick,
     canPromote: promotionPositions.length > 0,
     promotionPositions,
     canDemote:
       mayorOrVice && differentMember && targetType === "officer" && belowActor,
-    canMute: canProtocolMute && !member.muted_until,
-    canUnmute: canProtocolMute && Boolean(member.muted_until),
+    canMute: canMuteTarget && !member.muted_until,
+    canUnmute: canMuteTarget && Boolean(member.muted_until),
   };
 };
 
@@ -186,9 +175,22 @@ export default function Moderate({ roomId, position }) {
   }, [loadMembers]);
 
   const memberTypeOptions = useMemo(() => {
-    const options = new Set(members.map((member) => member.member_type));
+    const options = new Set(["Officer", "Student"]);
+    members.forEach((member) => {
+      if (member.member_type) options.add(member.member_type);
+    });
     return ["All", ...Array.from(options)];
   }, [members]);
+
+  const sectionLabel = useMemo(() => {
+    const selfMember = members.find((member) => Number(member.id) === actorId);
+    const year = selfMember?.year;
+    const section =
+      selfMember?.section || localStorage.getItem("officer_section") || "";
+    if (year && section) return `Year ${year} - Section ${section}`;
+    if (section) return `Section ${section}`;
+    return "";
+  }, [actorId, members]);
 
   const filteredMembers = useMemo(() => {
     const keyword = searchTerm.trim().toLowerCase();
@@ -317,7 +319,9 @@ export default function Moderate({ roomId, position }) {
             Moderate
           </Typography>
           <Typography variant="body1" color="text.secondary">
-            Manage all students and officers in this room.
+            {sectionLabel
+              ? `Manage students and officers in ${sectionLabel} for this room.`
+              : "Manage students and officers in your section for this room."}
           </Typography>
         </Box>
       </Box>
@@ -598,67 +602,21 @@ export default function Moderate({ roomId, position }) {
         positionOptions={selectedMember?.promotionPositions || []}
       />
 
-      <Dialog
+      <StudentModerate
         open={Boolean(pendingAction)}
-        onClose={() => !saving && setPendingAction(null)}
-        fullWidth
-        maxWidth="xs"
-      >
-        <DialogTitle>
-          {pendingAction === "kick"
-            ? "Kick member from room?"
-            : pendingAction === "demote"
-              ? "Demote officer?"
-              : pendingAction === "mute"
-                ? "Mute member"
-                : "Unmute member?"}
-        </DialogTitle>
-        <DialogContent>
-          <Typography>
-            {pendingAction === "kick"
-              ? `${selectedMember?.first_name} ${selectedMember?.last_name} will lose access to this room, but their account will remain.`
-              : pendingAction === "demote"
-                ? `${selectedMember?.first_name} ${selectedMember?.last_name} will become a student in this room.`
-                : pendingAction === "mute"
-                  ? `${selectedMember?.first_name} ${selectedMember?.last_name} can still view existing chat and files but cannot send messages or upload files until the mute expires.`
-                  : `${selectedMember?.first_name} ${selectedMember?.last_name} will be able to send messages and files again.`}
-          </Typography>
-          {pendingAction === "mute" && (
-            <FormControl fullWidth sx={{ mt: 2 }}>
-              <InputLabel id="room-mute-duration-label">Duration</InputLabel>
-              <Select
-                labelId="room-mute-duration-label"
-                label="Duration"
-                value={muteDuration}
-                onChange={(event) => setMuteDuration(event.target.value)}
-              >
-                {MUTE_OPTIONS.map((option) => (
-                  <MenuItem key={option.minutes} value={option.minutes}>
-                    {option.label}
-                  </MenuItem>
-                ))}
-              </Select>
-            </FormControl>
-          )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            onClick={() => setPendingAction(null)}
-            disabled={saving}
-            color="inherit"
-          >
-            Cancel
-          </Button>
-          <Button
-            onClick={runPendingAction}
-            disabled={saving}
-            variant="contained"
-            color={pendingAction === "kick" ? "error" : "primary"}
-          >
-            {saving ? <CircularProgress size={20} /> : "Confirm"}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        action={pendingAction}
+        member={selectedMember}
+        muteDuration={muteDuration}
+        onMuteDurationChange={setMuteDuration}
+        onClose={() => {
+          if (!saving) {
+            setPendingAction(null);
+            setSelectedMember(null);
+          }
+        }}
+        onConfirm={runPendingAction}
+        saving={saving}
+      />
 
       <Snackbar
         open={snackbarOpen}

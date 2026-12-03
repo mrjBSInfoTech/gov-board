@@ -4,35 +4,26 @@ import AccountSettings from "../../components/account/AccountSettings";
 
 export default function OfficerAccount() {
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
+    <Box
+      sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1440, mx: "auto", width: "100%" }}
+    >
       <Helmet titleTemplate="%s - GovBoard">
         <title>Account</title>
       </Helmet>
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: { xs: "stretch", sm: "center" },
-          flexDirection: { xs: "column", sm: "row" },
-          gap: 2,
-          mb: 2,
-        }}
-      >
-        <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
-          <Typography
-            variant="h4"
-            sx={{
-              fontWeight: 800,
-              fontSize: { xs: "1.5rem", sm: "2rem" },
-              mb: 0.75,
-            }}
-          >
-            Account
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            Manage your officer information and password.
-          </Typography>
-        </Box>
+      <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
+        <Typography
+          variant="h4"
+          sx={{
+            fontWeight: 800,
+            fontSize: { xs: "1.5rem", sm: "2rem" },
+            mb: 0.75,
+          }}
+        >
+          Account
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          Manage your officer information and password.
+        </Typography>
       </Box>
       <AccountSettings
         role="officer"

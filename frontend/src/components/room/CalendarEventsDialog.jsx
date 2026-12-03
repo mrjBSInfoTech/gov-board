@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Box,
@@ -10,6 +10,7 @@ import {
   DialogTitle,
   InputAdornment,
   Paper,
+  Slide,
   Stack,
   TextField,
   Typography,
@@ -18,6 +19,10 @@ import SearchIcon from "@mui/icons-material/Search";
 import { fetchAdminRoomCalendarEvents } from "../../api/admin/calendarAPI";
 import { fetchCalendarEvents } from "../../api/officer/calendarAPI";
 import { fetchStudentCalendarEvents } from "../../api/student/calendarAPI";
+
+const Transition = React.forwardRef(function Transition(props, ref) {
+  return <Slide direction="up" ref={ref} {...props} />;
+});
 
 const toDate = (value) => new Date(String(value).replace(" ", "T"));
 
@@ -94,8 +99,14 @@ export default function CalendarEventsDialog({ open, onClose, roomId }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>Calendar events</DialogTitle>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      TransitionComponent={Transition}
+      fullWidth
+      maxWidth="md"
+    >
+      <DialogTitle>Calendar Events</DialogTitle>
       <DialogContent dividers>
         <Stack spacing={2}>
           <TextField
@@ -214,7 +225,7 @@ export default function CalendarEventsDialog({ open, onClose, roomId }) {
         </Stack>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose} color="inherit">Close</Button>
       </DialogActions>
     </Dialog>
   );

@@ -248,7 +248,7 @@ export default function StudentLayout() {
             <DialogContentText>Are you sure you want to log out?</DialogContentText>
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setOpen(false)} color="secondary">
+            <Button onClick={() => setOpen(false)} color="inherit">
               Cancel
             </Button>
             <Button onClick={handleLogout} variant="contained" color="primary">

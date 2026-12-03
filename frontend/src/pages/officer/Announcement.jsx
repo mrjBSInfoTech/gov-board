@@ -430,13 +430,6 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
             color="primary"
             startIcon={<AddIcon />}
             onClick={handleOpenAddForm}
-            sx={{
-              minHeight: 44,
-              borderRadius: 2,
-              px: 3,
-              textTransform: "none",
-              fontWeight: 700,
-            }}
           >
             Add Announcement
           </Button>
@@ -532,8 +525,9 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
           sx={{
             p: 4,
             mb: 3,
-            borderRadius: 3,
-            border: "1px solid rgba(0, 0, 0, 0.08)",
+            borderRadius: 2,
+            border: "1px solid",
+            borderColor: "divider",
             bgcolor: "background.paper",
             display: "flex",
             flexDirection: "column",
@@ -718,13 +712,14 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
         ) : filteredAnnouncements.length === 0 ? (
           /* Empty state */
           <Paper
-            elevation={0}
+            variant="outlined"
             sx={{
               p: 6,
               textAlign: "center",
-              borderRadius: 3,
-              border: "1px dashed rgba(0, 0, 0, 0.15)",
-              bgcolor: "grey.50",
+              borderRadius: 2,
+              border: "1px dashed",
+              borderColor: "divider",
+              bgcolor: "background.paper",
             }}
           >
             <CampaignIcon

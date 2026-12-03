@@ -536,13 +536,8 @@ export default function FundContributeForm({
           </Stack>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2, px: 3 }}>
-          <Button
-            onClick={handleClose}
-            color="inherit"
-            variant="outlined"
-            disabled={saving}
-          >
+        <DialogActions>
+          <Button onClick={handleClose} disabled={saving}>
             Cancel
           </Button>
           <Button
@@ -550,9 +545,8 @@ export default function FundContributeForm({
             variant="contained"
             disabled={saving || !selectedIds.length}
             startIcon={
-              saving ? <CircularProgress size={20} color="inherit" /> : null
+              saving ? <CircularProgress size={18} color="inherit" /> : null
             }
-            sx={{ fontWeight: "bold", px: 3 }}
           >
             {saving
               ? "Recording..."

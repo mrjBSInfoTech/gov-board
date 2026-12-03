@@ -4,8 +4,12 @@ import AccountSettings from "../../components/account/AccountSettings";
 
 export default function StudentAccount() {
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
-      <Helmet titleTemplate="%s - GovBoard"><title>Account</title></Helmet>
+    <Box
+      sx={{ p: { xs: 2, sm: 3 }, maxWidth: 1440, mx: "auto", width: "100%" }}
+    >
+      <Helmet titleTemplate="%s - GovBoard">
+        <title>Account</title>
+      </Helmet>
       <Box sx={{ mb: { xs: 2.5, sm: 3.5 } }}>
         <Typography
           variant="h4"

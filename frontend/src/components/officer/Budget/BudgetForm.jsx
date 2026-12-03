@@ -236,13 +236,8 @@ export default function BudgetForm({
               />
             </Stack>
           </DialogContent>
-          <DialogActions sx={{ p: 2, px: 3 }}>
-            <Button
-              onClick={handleClose}
-              color="inherit"
-              variant="outlined"
-              disabled={loading}
-            >
+          <DialogActions>
+            <Button onClick={handleClose} disabled={loading} color="inherit">
               Cancel
             </Button>
             <Button
@@ -250,9 +245,8 @@ export default function BudgetForm({
               variant="contained"
               disabled={loading}
               startIcon={
-                loading ? <CircularProgress size={20} color="inherit" /> : null
+                loading ? <CircularProgress size={18} color="inherit" /> : null
               }
-              sx={{ fontWeight: "bold", px: 3 }}
             >
               {loading ? "Saving..." : isEdit ? "Save Changes" : "Create Budget Plan"}
             </Button>

@@ -27,6 +27,14 @@ test("Mayor can manage all lower officer ranks and students, but not self", () =
     canModerateTarget("Mayor", "kick", { memberType: "student", position: "Student" }, 1, 1),
     false,
   );
+  assert.equal(
+    canModerateTarget("Mayor", "mute", { memberType: "student", position: "Student" }, 1, 2),
+    true,
+  );
+  assert.equal(
+    canModerateTarget("Vice-Mayor", "mute", { memberType: "student", position: "Student" }, 1, 2),
+    true,
+  );
 });
 
 test("Vice-Mayor actions are restricted to lower positions", () => {

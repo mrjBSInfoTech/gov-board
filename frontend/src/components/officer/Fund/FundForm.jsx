@@ -245,16 +245,15 @@ function FundForm({
           </Stack>
         </DialogContent>
 
-        <DialogActions sx={{ p: 2, px: 3 }}>
-          <Button onClick={handleClose} color="inherit" variant="outlined" disabled={isBusy}>
+        <DialogActions>
+          <Button onClick={handleClose} disabled={isBusy}>
             Cancel
           </Button>
           <Button
             type="submit"
             variant="contained"
             disabled={isBusy}
-            startIcon={isBusy ? <CircularProgress size={20} color="inherit" /> : null}
-            sx={{ fontWeight: "bold", px: 3 }}
+            startIcon={isBusy ? <CircularProgress size={18} color="inherit" /> : null}
           >
             {isBusy ? (isEdit ? "Updating..." : "Adding...") : isEdit ? "Save Changes" : "Add Fund"}
           </Button>
