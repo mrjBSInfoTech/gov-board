@@ -279,9 +279,18 @@ function AccountForm({
       return;
     }
 
+    if (name === "year" && value !== "" && !/^[1-5]$/.test(value)) {
+      return;
+    }
+
+    const updatedValue =
+      name === "section"
+        ? value.replace(/[^a-z]/gi, "").slice(0, 1).toUpperCase()
+        : value;
+
     setFormData((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: updatedValue,
     }));
     if (["position", "year", "section", "college", "room_id"].includes(name)) {
       setRequiresConfirmation(false);
@@ -299,7 +308,7 @@ function AccountForm({
     const position = toText(formData.position).trim();
     const roomId = Number(formData.room_id);
     const year = toText(formData.year).trim();
-    const section = toText(formData.section).trim();
+    const section = toText(formData.section).trim().toUpperCase();
     const password = toText(formData.password).trim();
     const confirmPassword = toText(formData.confirmPassword).trim();
 
@@ -330,6 +339,14 @@ function AccountForm({
     }
     if (!year || !section) {
       setError("Year and section are required.");
+      return;
+    }
+    if (!/^[1-5]$/.test(year)) {
+      setError("Year must be a whole number from 1 to 5.");
+      return;
+    }
+    if (!/^[A-Z]$/.test(section)) {
+      setError("Section must be a single letter.");
       return;
     }
     if (!isEdit && !password) {
@@ -541,6 +558,7 @@ function AccountForm({
               required
               size="small"
               placeholder="e.g. 1"
+              inputProps={{ inputMode: "numeric", pattern: "[1-5]" }}
             />
             <TextField
               label="Section"
@@ -551,6 +569,7 @@ function AccountForm({
               required
               size="small"
               placeholder="e.g. A"
+              inputProps={{ maxLength: 1 }}
             />
           </Box>
 

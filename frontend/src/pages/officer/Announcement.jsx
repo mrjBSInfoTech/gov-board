@@ -37,11 +37,7 @@ import {
   updateAnnouncement,
   deleteAnnouncement,
 } from "../../api/officer/announcementAPI";
-import {
-  fetchMyRoom,
-  fetchMyRooms,
-  requestRoomJoin,
-} from "../../api/roomAPI";
+import { fetchMyRoom, fetchMyRooms, requestRoomJoin } from "../../api/roomAPI";
 import RoomLevelBar from "../../components/room/RoomLevelBar";
 import { canManageGovernanceSection } from "../../utils/governanceAccess";
 import { stripAnnouncementHtml } from "../../utils/announcementFormat";
@@ -51,7 +47,10 @@ function SlideTransition(props) {
   return <Slide {...props} direction="up" />;
 }
 
-export default function AnnouncementPage({ governancePage = false, readOnly = false }) {
+export default function AnnouncementPage({
+  governancePage = false,
+  readOnly = false,
+}) {
   const theme = useTheme();
   const { roomId: routeRoomId } = useParams();
   const isRoomHub = Boolean(routeRoomId);
@@ -113,22 +112,25 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
   };
 
   // Fetch announcements list
-  const loadAnnouncements = useCallback(async (roomId) => {
-    if (!roomId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await fetchAnnouncements(roomId, governancePage);
-      if (activeRoomId.current === roomId) setAnnouncements(data || []);
-    } catch (err) {
-      console.error("Error loading announcements:", err);
-      if (activeRoomId.current === roomId) {
-        setError(err.message || "Failed to load announcements.");
+  const loadAnnouncements = useCallback(
+    async (roomId) => {
+      if (!roomId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const data = await fetchAnnouncements(roomId, governancePage);
+        if (activeRoomId.current === roomId) setAnnouncements(data || []);
+      } catch (err) {
+        console.error("Error loading announcements:", err);
+        if (activeRoomId.current === roomId) {
+          setError(err.message || "Failed to load announcements.");
+        }
+      } finally {
+        if (activeRoomId.current === roomId) setLoading(false);
       }
-    } finally {
-      if (activeRoomId.current === roomId) setLoading(false);
-    }
-  }, [governancePage]);
+    },
+    [governancePage],
+  );
 
   useEffect(() => {
     if (
@@ -223,13 +225,19 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
       const nextRoom = rooms[0] || null;
       setMyRooms(rooms);
       setJoinedRoom(nextRoom);
-      if (nextRoom) localStorage.setItem("joinedRoom", JSON.stringify(nextRoom));
+      if (nextRoom)
+        localStorage.setItem("joinedRoom", JSON.stringify(nextRoom));
       else localStorage.removeItem("joinedRoom");
       setAnnouncements([]);
       setRoomCodeInput("");
       window.dispatchEvent(new Event("room-membership-updated"));
       if (isRoomHub) navigate("/officer/rooms/main");
-      showSnackbar(nextRoom ? `You left the room. Switched to ${nextRoom.room_name}.` : "You left the room.", "success");
+      showSnackbar(
+        nextRoom
+          ? `You left the room. Switched to ${nextRoom.room_name}.`
+          : "You left the room.",
+        "success",
+      );
     } catch (err) {
       setError(err.message || "Unable to leave room.");
     } finally {
@@ -329,7 +337,13 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
   return (
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       <Helmet titleTemplate="%s - GovBoard">
-        <title>{governancePage ? "Announcement" : isRoomHub ? "Hub" : "Announcements"}</title>
+        <title>
+          {governancePage
+            ? "Announcement"
+            : isRoomHub
+              ? "Hub"
+              : "Announcements"}
+        </title>
       </Helmet>
 
       {/* Header section */}
@@ -355,19 +369,19 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
             {governancePage
               ? `Announcement${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
               : isRoomHub
-              ? `Hub${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
-              : `Announcements${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`}
+                ? `Hub${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`
+                : `Announcements${hasCurrentRoom ? ` - ${joinedRoom.room_name}` : ""}`}
           </Typography>
           <Typography variant="body1" color="text.secondary">
             {governancePage && hasCurrentRoom
               ? `Making announcements for room ${joinedRoom.room_number}`
               : hasCurrentRoom
-              ? canManageAnnouncements
-                ? `Managing announcements for room ${joinedRoom.room_number}`
-                : `Viewing announcements for room ${joinedRoom.room_number} as a student member`
-              : isRoomHub
-                ? "Loading room details"
-                : "Join a room to manage and post announcements"}
+                ? canManageAnnouncements
+                  ? `Managing announcements for room ${joinedRoom.room_number}`
+                  : `Viewing announcements for room ${joinedRoom.room_number} as a student member`
+                : isRoomHub
+                  ? "Loading room details"
+                  : "Join a room to manage and post announcements"}
           </Typography>
         </Box>
 
@@ -448,7 +462,9 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
           >
             {myRooms.length > 1 && (
               <FormControl size="small" sx={{ minWidth: 220 }}>
-                <InputLabel id="officer-room-picker-label">Your rooms</InputLabel>
+                <InputLabel id="officer-room-picker-label">
+                  Your rooms
+                </InputLabel>
                 <Select
                   labelId="officer-room-picker-label"
                   value={joinedRoom.room_id}
@@ -645,16 +661,16 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
         !roomContextLoading &&
         !governancePage &&
         (!isRoomHub || Number(joinedRoom.room_id) === roomIdFromRoute) && (
-        <Box sx={{ mb: 3 }}>
-          <RoomTabs
-            key={joinedRoom.room_id}
-            announcements={announcements}
-            roomId={joinedRoom.room_id}
-            canSubmitBudgetContributions
-            budgetContributorType="officer"
-          />
-        </Box>
-      )}
+          <Box sx={{ mb: 3 }}>
+            <RoomTabs
+              key={joinedRoom.room_id}
+              announcements={announcements}
+              roomId={joinedRoom.room_id}
+              canSubmitBudgetContributions
+              budgetContributorType="officer"
+            />
+          </Box>
+        )}
 
       <RoomJoinRequestsDialog
         open={!governancePage && joinRequestsOpen}
@@ -681,7 +697,10 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
           severity="error"
           sx={{ m: 2 }}
           action={
-            <Button color="inherit" onClick={() => navigate("/officer/rooms/main")}>
+            <Button
+              color="inherit"
+              onClick={() => navigate("/officer/rooms/main")}
+            >
               All Rooms
             </Button>
           }
@@ -697,7 +716,8 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
       )}
 
       {/* Loading state */}
-      {hasCurrentRoom && !roomContextLoading &&
+      {hasCurrentRoom &&
+        !roomContextLoading &&
         (loading ? (
           <Box
             sx={{
@@ -756,12 +776,14 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
                 <AnnouncementCard
                   announcement={announcement}
                   onEdit={
-                    canManageAnnouncements && announcement.source_type !== "governance"
+                    canManageAnnouncements &&
+                    announcement.source_type !== "governance"
                       ? handleOpenEditForm
                       : undefined
                   }
                   onDelete={
-                    canManageAnnouncements && announcement.source_type !== "governance"
+                    canManageAnnouncements &&
+                    announcement.source_type !== "governance"
                       ? handleOpenDeleteDialog
                       : undefined
                   }
@@ -800,7 +822,13 @@ export default function AnnouncementPage({ governancePage = false, readOnly = fa
           onClose={handleCloseSnackbar}
           severity={snackbar.severity}
           variant="filled"
-          sx={{ width: "100%" }}
+          sx={{
+            width: "100%",
+            color: "#fff",
+            "& .MuiAlert-icon": {
+              color: "#fff",
+            },
+          }}
         >
           {snackbar.message}
         </Alert>

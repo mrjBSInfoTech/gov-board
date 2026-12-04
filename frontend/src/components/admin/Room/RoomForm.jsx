@@ -315,7 +315,7 @@ function RoomForm({ open, handleClose, selectedRoom, onSubmit }) {
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={handleClose} color="inherit" variant="outlined">
+        <Button onClick={handleClose} color="inherit">
           Cancel
         </Button>
         <Button onClick={handleSubmit} color="error" variant="contained">

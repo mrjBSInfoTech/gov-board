@@ -29,10 +29,7 @@ function RoomDelete({ open, handleClose, selectedRoom, onDelete }) {
       keepMounted
       PaperProps={{ sx: { minWidth: "380px", borderRadius: 3 } }}
     >
-      <DialogTitle
-        sx={{ fontWeight: "bold", display: "flex", alignItems: "center", gap: 1 }}
-      >
-        <WarningAmberIcon color="error" />
+      <DialogTitle>
         Delete Room
       </DialogTitle>
 
@@ -47,7 +44,7 @@ function RoomDelete({ open, handleClose, selectedRoom, onDelete }) {
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={handleClose} color="inherit" variant="outlined">
+        <Button onClick={handleClose} color="inherit">
           Cancel
         </Button>
         <Button onClick={handleConfirm} color="error" variant="contained">

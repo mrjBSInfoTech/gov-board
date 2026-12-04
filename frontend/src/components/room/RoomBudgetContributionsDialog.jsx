@@ -54,6 +54,7 @@ export default function RoomBudgetContributionsDialog({
   const [selectedFundId, setSelectedFundId] = useState(null);
   const [history, setHistory] = useState([]);
   const [amount, setAmount] = useState("");
+  const [amountError, setAmountError] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [remarks, setRemarks] = useState("");
   const [proof, setProof] = useState(null);
@@ -110,6 +111,7 @@ export default function RoomBudgetContributionsDialog({
     setHistory([]);
     setSelectedFundId(null);
     setAmount("");
+    setAmountError("");
     setProof(null);
     setRemarks("");
     setSubmitting(false);
@@ -166,6 +168,23 @@ export default function RoomBudgetContributionsDialog({
       return;
     }
     setProof(file);
+  };
+
+  const handleAmountChange = (event) => {
+    const nextAmount = event.target.value;
+    if (
+      nextAmount !== "" &&
+      Number.isFinite(Number(nextAmount)) &&
+      cents(nextAmount) > cents(availableAmount)
+    ) {
+      setAmountError(
+        `Amount paid cannot exceed your remaining contribution of ${money(availableAmount)}.`,
+      );
+      return;
+    }
+
+    setAmount(nextAmount);
+    setAmountError("");
   };
 
   const handleSubmit = async (event) => {
@@ -279,6 +298,7 @@ export default function RoomBudgetContributionsDialog({
                     onClick={() => {
                       setSelectedFundId(plan.fund_id);
                       setAmount("");
+                      setAmountError("");
                       setProof(null);
                       setError("");
                     }}
@@ -324,14 +344,15 @@ export default function RoomBudgetContributionsDialog({
                           <TextField
                             label="Amount paid"
                             value={amount}
-                            onChange={(event) => setAmount(event.target.value)}
+                            onChange={handleAmountChange}
                             type="number"
                             required
                             fullWidth
                             disabled={submitting}
+                            error={Boolean(amountError)}
                             inputProps={{ min: "0.01", max: availableAmount, step: "0.01" }}
                             InputProps={{ startAdornment: <InputAdornment position="start">₱</InputAdornment> }}
-                            helperText="Partial payments are allowed. Approved payments reduce what remains."
+                            helperText={amountError || "Partial payments are allowed. Approved payments reduce what remains."}
                           />
                           <TextField
                             select
@@ -380,7 +401,7 @@ export default function RoomBudgetContributionsDialog({
                           <Button
                             type="submit"
                             variant="contained"
-                            disabled={submitting || !proof || !amount}
+                            disabled={submitting || !proof || !amount || Boolean(amountError)}
                             startIcon={submitting ? <CircularProgress size={18} color="inherit" /> : null}
                             sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "flex-start" }, textTransform: "none", fontWeight: 800 }}
                           >

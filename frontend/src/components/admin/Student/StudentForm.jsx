@@ -78,7 +78,15 @@ export default function StudentForm({
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    setFormData((current) => ({ ...current, [name]: value }));
+    if (name === "year" && value !== "" && !/^[1-5]$/.test(value)) {
+      return;
+    }
+
+    const updatedValue =
+      name === "section"
+        ? value.replace(/[^a-z]/gi, "").slice(0, 1).toUpperCase()
+        : value;
+    setFormData((current) => ({ ...current, [name]: updatedValue }));
     setError("");
   };
 
@@ -87,6 +95,7 @@ export default function StudentForm({
     const values = Object.fromEntries(
       Object.entries(formData).map(([key, value]) => [key, value.trim()]),
     );
+    values.section = values.section.toUpperCase();
 
     if (
       !values.first_name ||
@@ -97,6 +106,14 @@ export default function StudentForm({
       !values.section
     ) {
       setError("Please fill all the required fields.");
+      return;
+    }
+    if (!/^[1-5]$/.test(values.year)) {
+      setError("Year must be a whole number from 1 to 5.");
+      return;
+    }
+    if (!/^[A-Z]$/.test(values.section)) {
+      setError("Section must be a single letter.");
       return;
     }
     if (!isEdit && !values.password) {
@@ -159,6 +176,7 @@ export default function StudentForm({
                 onChange={handleChange}
                 disabled={loading}
                 required
+                inputProps={{ inputMode: "numeric", pattern: "[1-5]" }}
               />
               <TextField
                 fullWidth
@@ -168,6 +186,7 @@ export default function StudentForm({
                 onChange={handleChange}
                 disabled={loading}
                 required
+                inputProps={{ maxLength: 1 }}
               />
             </Stack>
             <TextField
