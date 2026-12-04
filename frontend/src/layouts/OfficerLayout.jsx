@@ -279,7 +279,7 @@ export default function OfficerLayout() {
         GovBoard
       </Typography>
     ),
-    homeUrl: "/officer/dashboard",
+    homeUrl: "/dashboard",
   };
 
   const SidebarFooter = ({ mini }) => (

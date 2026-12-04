@@ -277,7 +277,7 @@ export default function AdminLayout() {
         GovBoard
       </Typography>
     ),
-    homeUrl: "/admin/dashboard",
+    homeUrl: "/dashboard",
   };
 
   const SidebarFooter = ({ mini }) => (

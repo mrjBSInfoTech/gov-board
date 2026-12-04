@@ -162,7 +162,7 @@ export default function StudentLayout() {
         GovBoard
       </Typography>
     ),
-    homeUrl: "/student/dashboard",
+    homeUrl: "/home",
   };
 
   const SidebarFooter = ({ mini }) => (
